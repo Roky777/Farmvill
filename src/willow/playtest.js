@@ -1,6 +1,6 @@
-import {HOME,center,crops,items,quests,species,decor,minutes} from './content.js?v=1fb7ec252284';
-import {maps,nodes,footClear} from './maps.js?v=1fb7ec252284';
-import {count,createFarm,fillOrders,selectedGoal} from './game.js?v=1fb7ec252284';
+import {HOME,center,crops,items,quests,species,decor,minutes} from './content.js?v=f03178427169';
+import {maps,nodes,footClear} from './maps.js?v=f03178427169';
+import {count,createFarm,fillOrders,selectedGoal} from './game.js?v=f03178427169';
 
 export const SCENARIOS=[
   {id:'fresh',chapter:1,title:'First arrival',detail:'Three wheat seeds and the opening tutorial.'},

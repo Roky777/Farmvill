@@ -1,13 +1,21 @@
-import {TILE,center,species} from './content.js?v=1fb7ec252284';
-import {maps,nodes,inside,footprint,mapRoute} from './maps.js?v=1fb7ec252284';
-import {availableQuests,canRing,cyclePhase,has,plotPhase,selectedGoal} from './game.js?v=1fb7ec252284';
-import {clamp,destination} from './engine.js?v=1fb7ec252284';
-import {noise,scenery,wind} from './scenery.js?v=1fb7ec252284';
+import {TILE,center,species} from './content.js?v=f03178427169';
+import {maps,nodes,inside,footprint,mapRoute} from './maps.js?v=f03178427169';
+import {availableQuests,canRing,cyclePhase,has,plotPhase,selectedGoal} from './game.js?v=f03178427169';
+import {clamp,destination} from './engine.js?v=f03178427169';
+import {noise,scenery,wind} from './scenery.js?v=f03178427169';
+import {walkFrame,walkFacings,strideLength} from './avatar-motion.js?v=f03178427169';
 
 const ink='#273641', cream='#fff0ca';
-const shades={farm:'#9aa360',village:'#a7a271',river:'#a4a477',grove:'#829264',orchard:'#a8ad66'};
+const shades={farm:'#a6cc68',village:'#acd589',river:'#8bcba5',grove:'#80bf85',orchard:'#c9dc79'};
 const rect=([a,b,c,d])=>[a*TILE,b*TILE,(c-a+1)*TILE,(d-b+1)*TILE];
 const sprites={miraStall:144,pipStall:142,fountain:83};
+const petalsByArea={farm:'#fff2a0',village:'#fff6b6',river:'#baf8e7',grove:'#e5ffc1',orchard:'#ffd0e5'};
+function paintedRoad(road,area) {
+  const [x,y,w,h]=rect(road);
+  if (area==='village') return [x,y,w,h];
+  const inset=area==='farm'?10:13;
+  return w>=h?[x,y+inset,w,h-inset*2]:[x+inset,y,w-inset*2,h];
+}
 function pathShape(ctx,[x,y,w,h],index,spread) {
   const left=x-spread, top=y-spread, right=x+w+spread, bottom=y+h+spread;
   const points=[];
@@ -45,6 +53,8 @@ export class Renderer {
     this.art=art;
     this.grounds=new Map();
     this.avatars=new Map();
+    this.foliageFrames=new Map();
+    this.fieldPaint=new Map();
   }
   resize({width,height}) {
     const ratio=Math.min(window.devicePixelRatio||1,2,2304/Math.max(width,height));
@@ -56,7 +66,7 @@ export class Renderer {
     this.ctx.setTransform(pixelWidth/width,0,0,pixelHeight/height,0,0);
   }
   ground(id) {
-    const map=maps[id], grass=this.art.get('ground-'+id), path=this.art.get(id==='village'?'ground-village':'ground-path'), water=this.art.get('ground-water');
+    const map=maps[id], grass=this.art.get('dream-ground-'+id), path=this.art.get(id==='village'?'dream-ground-village':'dream-ground-path'), water=this.art.get('dream-ground-water');
     const banks=id==='river'?['bankW','bankE'].flatMap(side=>[0,1,2,3].map(i=>this.art.get(side+i))):[];
     const version=[grass,path,id==='river'?water:null,...banks];
     const cached=this.grounds.get(id);
@@ -66,16 +76,17 @@ export class Renderer {
     paint(grass,shades[id]);
     ctx.fillRect(0,0,w,h);
     const {trees,patches}=scenery[id];
+    const roads=map.roads.map(road=>paintedRoad(road,id));
     for (const [i,{x,y,w:width}] of trees.entries()) {
       const shade=ctx.createRadialGradient(x+14,y+9,5,x+14,y+9,width*.82);
-      shade.addColorStop(0,'#344e4638');
+      shade.addColorStop(0,'#2d654e49');
       shade.addColorStop(.55,'#48674420');
       shade.addColorStop(1,'#48674400');
       ctx.fillStyle=shade;
       ctx.fillRect(x-width,y-width,width*2.3,width*2.25);
       if (i%3===0) {
         const light=ctx.createRadialGradient(x-42,y-8,7,x-42,y-8,width);
-        light.addColorStop(0,'#fff1ad32');
+        light.addColorStop(0,'#fff9b84a');
         light.addColorStop(1,'#fff1ad00');
         ctx.fillStyle=light;
         ctx.fillRect(x-width*1.5,y-width*1.2,width*2.5,width*2.4);
@@ -83,24 +94,24 @@ export class Renderer {
     }
     for (const {x,y,w:width} of patches) {
       const stain=ctx.createRadialGradient(x,y,0,x,y,width*.76);
-      stain.addColorStop(0,'#45614731');
+      stain.addColorStop(0,'#48795320');
       stain.addColorStop(1,'#45614700');
       ctx.fillStyle=stain;
       ctx.fillRect(x-width,y-width,width*2,width*2);
     }
-    for (const [expand,color] of [[12,'#dacb831d'],[7,'#d2bc8069'],[3,'#b7a17576'],[0,null]]) {
+    for (const [expand,color] of [[14,'#dfdc912b'],[8,'#e0c78760'],[3,'#c3a8747c'],[0,null]]) {
       ctx.beginPath();
-      map.roads.forEach((road,i)=>pathShape(ctx,rect(road),i,expand));
+      roads.forEach((road,i)=>pathShape(ctx,road,i,expand));
       paint(color?null:path,color??'#d8b980');
       ctx.fill();
     }
     ctx.save();
     ctx.beginPath();
-    map.roads.forEach((road,i)=>pathShape(ctx,rect(road),i,0));
+    roads.forEach((road,i)=>pathShape(ctx,road,i,0));
     ctx.clip();
-    for (let i=0;i<950;i++) {
+    for (let i=0;i<800;i++) {
       const x=noise(i,91)*w,y=noise(i+19,23)*h,r=1+noise(i+6,29)*2.6;
-      ctx.fillStyle=noise(i,8)>.52?'#85664539':'#fff0bc8a';
+      ctx.fillStyle=noise(i,8)>.56?'#8a6c4f2c':'#fff7d879';
       ctx.beginPath();
       ctx.ellipse(x,y,r,r*.51,noise(i,77)*Math.PI,0,Math.PI*2);
       ctx.fill();
@@ -137,6 +148,15 @@ export class Renderer {
         }
       }
     }
+    for (let i=0;i<7;i++) {
+      const x=noise(i+9,id.length)*w,y=noise(i+63,id.charCodeAt(0))*h,r=95+noise(i,18)*195;
+      const light=ctx.createRadialGradient(x,y,0,x,y,r);
+      light.addColorStop(0,i%2?'#fff6ab36':'#fffde747');
+      light.addColorStop(.48,'#fff2b321');
+      light.addColorStop(1,'#fff4ab00');
+      ctx.fillStyle=light;
+      ctx.fillRect(x-r,y-r,r*2,r*2);
+    }
     this.grounds.set(id,{image,version});
     return image;
   }
@@ -172,47 +192,89 @@ export class Renderer {
     c.restore();
     return true;
   }
+  foliageFrame(id,image,pose,strength) {
+    if (!pose) return image;
+    const key=id+':'+pose;
+    if (this.foliageFrames.has(key)) return this.foliageFrames.get(key);
+    const {width,height}=image;
+    const margin=Math.ceil(width*strength)+1;
+    const canvas=canvasAt(width+margin*2,height);
+    const ctx=canvas.getContext('2d');
+    // The top of a stem bends most. Each row moves a little less toward its root.
+    for (let y=0;y<height;y+=3) {
+      const depth=1-y/(height-1);
+      const shift=pose/4*width*strength*depth*depth;
+      const band=Math.min(3,height-y);
+      ctx.drawImage(image,0,y,width,band,margin+shift,y,width,band);
+    }
+    this.foliageFrames.set(key,canvas);
+    return canvas;
+  }
   foliage(entry,animation,alpha=1) {
     const image=this.art.get(entry.id);
     if (!image) return;
-    const c=this.ctx;
-    const w=entry.w,h=w*image.height/image.width;
+    const c=this.ctx, w=entry.w,h=w*image.height/image.width;
     const gust=animation?wind(animation,entry.x,entry.y,entry.phase):0;
+    const strength=entry.kind==='tree' ? .10 : entry.kind==='grass' ? .31 : .15;
+    const pose=Math.round(clamp(gust,-1,1)*4);
+    const frame=this.foliageFrame(entry.id,image,entry.flip?-pose:pose,strength);
+    const width=w*frame.width/image.width;
     c.save();
     c.globalAlpha=alpha;
     c.translate(entry.x,entry.y);
-    c.transform(entry.flip?-1:1,0,-gust*(w>58?.026:.12),1,0,0);
-    c.drawImage(image,-w/2,-h,w,h);
+    if (entry.flip) c.scale(-1,1);
+    c.drawImage(frame,-width/2,-h,width,h);
     c.restore();
   }
-  avatar(facing,look) {
-    const base=this.art.get(look.hair?facing+look.hair:facing)??this.art.get(facing);
-    if (!base) return null;
-    const key=[facing,look.hair,look.skin,look.shirt].join('/');
+  tintAvatar(base,key,look,frame=null) {
     if (this.avatars.has(key)) return this.avatars.get(key);
-    const cn=canvasAt(base.width,base.height), c=cn.getContext('2d');
-    c.drawImage(base,0,0);
-    const image=c.getImageData(0,0,cn.width,cn.height), pixels=image.data;
+    const width=frame?base.width/4:base.width, height=frame?base.height/4:base.height;
+    const cn=canvasAt(width,height), c=cn.getContext('2d');
+    if (frame) c.drawImage(base,frame.column*width,frame.row*height,width,height,0,0,width,height);
+    else c.drawImage(base,0,0);
+    if (look.skin===1 && look.shirt===0) {
+      this.avatars.set(key,cn);
+      return cn;
+    }
+    const image=c.getImageData(0,0,width,height), pixels=image.data;
     const skinTones=[.25,0,-.22,-.40];
     const shirts=[[0,0,0],[-69,-16,52],[-92,9,22],[18,-52,-11]];
-
     for (let i=0;i<pixels.length;i+=4) {
       if (pixels[i+3]<40) continue;
-      const x=(i/4%cn.width)/cn.width,y=Math.floor(i/4/cn.width)/cn.height;
-      const [r,g,b]=pixels.slice(i,i+3);
-      if ((y>.13 && y<.37 || y>.48 && y<.62 && (x<.29||x>.70)) &&
+      const x=(i/4%width)/width,y=Math.floor(i/4/width)/height;
+      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+      if ((y>.12 && y<.40 || y>.48 && y<.64 && (x<.31||x>.69)) &&
         r>124 && r-g>17 && g-b<62 && g>b+8) {
         const change=skinTones[look.skin]*170;
         pixels[i]+=change;
         pixels[i+1]+=change*1.05;
         pixels[i+2]+=change*.73;
-      } else if (y>.35 && y<.79 && r>105 && r-g>15 && g-b>22 && g>r*.52) {
+      } else if (y>.38 && y<.79 && r>105 && r-g>15 && g-b>22 && g>r*.52) {
         for (let k=0;k<3;k++) pixels[i+k]+=shirts[look.shirt][k];
       }
     }
     c.putImageData(image,0,0);
-    if (!look.hair || this.art.get(facing+look.hair)) this.avatars.set(key,cn);
+    this.avatars.set(key,cn);
     return cn;
+  }
+  avatar(facing,look) {
+    const id=look.hair?facing+look.hair:facing;
+    const base=this.art.get(id)??this.art.get(facing);
+    if (!base) return null;
+    return this.tintAvatar(base,['idle',id,look.skin,look.shirt].join('/'),look);
+  }
+  walkAvatar(facing,look,distance) {
+    const base=this.art.get('willow-walk'+look.hair);
+    if (!base) return this.avatar(facing,look);
+    const frame=walkFrame(facing,distance);
+    return this.tintAvatar(base,['walk',look.hair,look.skin,look.shirt,frame.row,frame.column].join('/'),look,frame);
+  }
+
+  prepareLook(look) {
+    for (const facing of walkFacings) {
+      this.avatar(facing,look);
+      for (let i=0;i<4;i++) this.walkAvatar(facing,look,i*strideLength/4);
+    }
   }
 
   draw(app,frameTime,now) {
@@ -220,11 +282,12 @@ export class Renderer {
     const id=player.mapId,map=maps[id], c=this.ctx,reduced=state.settings.reduced;
     const animation=reduced?0:frameTime;
     c.clearRect(0,0,camera.width,camera.height);
-    c.fillStyle='#425744';
+    c.fillStyle='#416f60';
     c.fillRect(0,0,camera.width,camera.height);
     c.save();
     c.translate(-Math.round(camera.x),-Math.round(camera.y));
     c.drawImage(this.ground(id),0,0);
+    if (id==='farm') this.drawFields(state.chapter);
     const queue=[];
     const visible=(x,y,w=70)=>x+w>=camera.x-32 && x-w<=camera.x+camera.width+32 &&
       y+w>=camera.y-32 && y-w<=camera.y+camera.height+32;
@@ -280,7 +343,7 @@ export class Renderer {
     }
     if (id==='farm') for (const [tx,ty] of [[3,10],[4.3,10],[10.8,10],[12.05,10],[27.3,10.5],[30.8,10.5],[33.3,10.5],[36.7,10.5]]) {
       const {x,y}=center([tx,ty]);
-      enqueue(x,y,50,()=>this.sprite('fence',x,y,47,25));
+      enqueue(x,y,50,()=>this.sprite(tx<12.2?'blossomFence':'fence',x,y,47,27));
     }
     for (const tree of scenery[id].trees) {
       const {x,y,w}=tree;
@@ -291,8 +354,8 @@ export class Renderer {
       });
     }
     for (const patch of scenery[id].patches) {
-      const {x,y,w}=patch, still=['fieldstones','petals'].includes(patch.id);
-      enqueue(x,y,w,()=>this.foliage(patch,still?0:animation,.88));
+      const {x,y,w}=patch;
+      enqueue(x,y,w,()=>this.foliage(patch,patch.kind==='still'?0:animation,.98));
     }
     for (const raw of map.nodes) {
       const n=nodes[raw.id];
@@ -330,7 +393,7 @@ export class Renderer {
         if (n.item==='apple') {
           enqueue(n.x,n.y+8,130,()=>{
             this.shadow(n.x,n.y+3,92);
-            this.sprite('blossom',n.x,n.y+10,96,100,player.y<n.y&&player.y>n.y-70&&Math.abs(player.x-n.x)<32?.4:1);
+            this.sprite('dreamCherry',n.x,n.y+10,96,100,player.y<n.y&&player.y>n.y-70&&Math.abs(player.x-n.x)<32?.4:1);
             if (!dim) this.sprite('apple',n.x+10,n.y-18,22);
           });
         } else if (n.item==='berry') {
@@ -402,11 +465,8 @@ export class Renderer {
     this.markers(app,now,animation);
     enqueue(player.x,player.y,46,()=>{
       this.shadow(player.x,player.y,30);
-      const moving=app.moving && !reduced;
-      const bob=moving?Math.abs(Math.sin(animation/65))*2.7:0;
-      const image=this.avatar(player.facing,state.look);
-      if (moving && image) this.walkAvatar(image,player.x,player.y,bob,animation);
-      else if (!this.sprite(player.facing,player.x,player.y,42,49,1,false,image)) this.label('●',player.x,player.y-22,{size:20});
+      const image=app.moving && !reduced?this.walkAvatar(player.facing,state.look,app.walkDistance):this.avatar(player.facing,state.look);
+      if (!this.sprite(player.facing,player.x,player.y,52,58,1,false,image)) this.label('●',player.x,player.y-22,{size:20});
     });
     queue.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
     if (focus && !editor && !cast && !app.modal) {
@@ -414,37 +474,86 @@ export class Renderer {
     }
     if (cast) this.fishing(app,now,animation);
     if (editor) this.placement(app);
-    if (animation && !editor) this.air(id,camera,animation);
+    if (animation && !editor) this.air(id,camera,animation,player);
     if (app.worldEffect && now<app.worldEffect.until) this.feedback(app.worldEffect,now,reduced);
     c.restore();
   }
 
-  air(id,camera,time) {
-    const c=this.ctx, [w,h]=maps[id].size.map(n=>n*TILE), height=h+80;
-    c.save();
-    for (let i=0;i<22;i++) {
-      const pace=.009+noise(i,6)*.009;
-      const x=(i*411+time*pace)%w,y=(i*123+time*.006)%height-25+Math.sin(time/810+i)*8;
-      if (x<camera.x || x>camera.x+camera.width || y<camera.y || y>camera.y+camera.height) continue;
-      if (maps[id].water && inside(Math.floor(x/TILE),Math.floor(y/TILE),maps[id].water)) continue;
-      c.fillStyle=id==='orchard'?'#fff2d7c0':'#fff2c088';
-      c.beginPath();
-      c.ellipse(x,y,id==='orchard'?3:1.7,1.4,time/620+i,0,Math.PI*2);
-      c.fill();
+  drawFields(chapter) {
+    const c=this.ctx, size=chapter>=3?3:chapter;
+    if (!this.fieldPaint.has(size)) {
+      const image=canvasAt(480,142), ctx=image.getContext('2d');
+      const patches=[[14,15,chapter===1?99:131,chapter===1?66:99]];
+      if (chapter>=3) patches.push([238,15,131,99]);
+      for (const [x,y,w,h] of patches) {
+        const soil=ctx.createLinearGradient(x,y,x+w*.4,y+h);
+        soil.addColorStop(0,'#d9ae70');
+        soil.addColorStop(.47,'#bd854d');
+        soil.addColorStop(1,'#98673f');
+        for (const [spread,color] of [[7,'#836a4844'],[4,'#a48a54b0'],[0,soil]]) {
+          ctx.beginPath();
+          pathShape(ctx,[x,y,w,h],3,spread);
+          ctx.fillStyle=color;
+          ctx.fill();
+        }
+        ctx.save();
+        ctx.beginPath();
+        pathShape(ctx,[x,y,w,h],3,0);
+        ctx.clip();
+        for (let i=0;i<155;i++) {
+          const px=x+noise(i,11)*w,py=y+noise(i,19)*h;
+          ctx.fillStyle=i%3===0?'#80523356':'#fae2a22e';
+          ctx.beginPath();
+          ctx.ellipse(px,py,1.3+noise(i,35)*2.2,.95,-.4,0,Math.PI*2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      this.fieldPaint.set(size,image);
     }
-    c.restore();
+    c.drawImage(this.fieldPaint.get(size),13*TILE-16,6*TILE-14);
   }
 
-  walkAvatar(image,x,y,bob,time) {
-    const c=this.ctx, w=image.width,h=image.height, scale=Math.min(42/w,49/h);
-    const top=Math.floor(h*.83), body=top*scale, foot=(h-top)*scale;
-    const stride=Math.sin(time/61)*1.6;
-    c.drawImage(image,0,0,w,top,x-w*scale/2,y-h*scale-bob,w*scale,body);
-    for (const i of [0,1]) {
-      const sx=Math.floor(w*i/2), sw=i?w-sx:Math.ceil(w/2);
-      const lift=i?stride:-stride;
-      c.drawImage(image,sx,top,sw,h-top,x-w*scale/2+sx*scale,y-foot-bob+lift,sw*scale,foot+1);
+  air(id,camera,time,player) {
+    const c=this.ctx, [w,h]=maps[id].size.map(n=>n*TILE);
+    const color=petalsByArea[id];
+    const visible=(x,y)=>x>camera.x && y>camera.y && x<camera.x+camera.width && y<camera.y+camera.height &&
+      Math.hypot(x-player.x,y-player.y+24)>28;
+    c.save();
+    for (let i=0;i<50;i++) {
+      const pace=.013+noise(i,6)*.025;
+      const x=(i*411+time*pace)%(w+60)-30+Math.sin(time/1300+i)*7;
+      const y=(i*123+time*(.006+noise(i,2)*.009))%(h+50)-25+Math.sin(time/760+i)*10;
+      if (!visible(x,y)) continue;
+      const pulse=.5+.5*Math.sin(time/370+i*3.1);
+      const petal=i%4===0 || id==='orchard' && i%2===0;
+      c.fillStyle=petal?color:'#fff8d7';
+      c.globalAlpha=(petal?.35:.18)+pulse*(petal?.49:.53);
+      c.beginPath();
+      c.ellipse(x,y,petal?3.4:1.7,petal?1.7:1.45,Math.sin(time/380+i)*1.3,0,Math.PI*2);
+      c.fill();
+      if (!petal && pulse>.83 && i%3===0) {
+        c.globalAlpha=(pulse-.83)*2.5;
+        c.fillRect(x-4,y-.45,8,.9);
+        c.fillRect(x-.45,y-4,.9,8);
+      }
     }
+    for (const [i,plant] of scenery[id].butterflies.entries()) {
+      const phase=time/480+i, wing=Math.max(.7,Math.abs(Math.sin(time/64+i))*4.6);
+      const x=plant.x+Math.sin(phase*.62)*34,y=plant.y-15+Math.cos(phase*.83)*12;
+      if (!visible(x,y)) continue;
+      c.save();
+      c.translate(x,y);
+      c.rotate(Math.sin(phase)*.55);
+      c.fillStyle=['#ffb94b','#ee82ba','#e5cbff'][i%3];
+      c.globalAlpha=.82;
+      c.beginPath();
+      c.ellipse(-wing*.64,0,wing,2.5,.38,0,Math.PI*2);
+      c.ellipse(wing*.64,0,wing,2.5,-.38,0,Math.PI*2);
+      c.fill();
+      c.restore();
+    }
+    c.restore();
   }
 
   markers(app,now,animation) {

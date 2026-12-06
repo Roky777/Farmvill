@@ -1,16 +1,17 @@
-import {TILE,HOME,center,crops,decor,items,recipes,species} from './content.js?v=1fb7ec252284';
-import {maps,nodes,canReach,validPlacement} from './maps.js?v=1fb7ec252284';
+import {TILE,HOME,center,crops,decor,items,recipes,species} from './content.js?v=f03178427169';
+import {maps,nodes,canReach,validPlacement} from './maps.js?v=f03178427169';
 import {
   availableQuests,canRing,count,cyclePhase,DEFAULT_SETTINGS,has,plotPhase,selectedGoal,startCast,validateContent,
-} from './game.js?v=1fb7ec252284';
-import {FarmStore} from './save.js?v=1fb7ec252284';
-import {Art} from './art.js?v=1fb7ec252284';
-import {Renderer} from './render.js?v=1fb7ec252284';
-import {Sound} from './audio.js?v=1fb7ec252284';
-import {Camera,STEP,clamp,gateAt,joystick,movePlayer,resolveFocus,viewportFor,worldPoint} from './engine.js?v=1fb7ec252284';
-import {Panels,button,el,itemIcon,remaining} from './panels.js?v=1fb7ec252284';
-import {playtestPanel} from './playtest-panel.js?v=1fb7ec252284';
-import {runPlaytest} from './playtest.js?v=1fb7ec252284';
+} from './game.js?v=f03178427169';
+import {FarmStore} from './save.js?v=f03178427169';
+import {Art} from './art.js?v=f03178427169';
+import {Renderer} from './render.js?v=f03178427169';
+import {Sound} from './audio.js?v=f03178427169';
+import {Camera,STEP,clamp,gateAt,joystick,movePlayer,resolveFocus,viewportFor,worldPoint} from './engine.js?v=f03178427169';
+import {Panels,button,el,itemIcon,remaining} from './panels.js?v=f03178427169';
+import {playtestPanel} from './playtest-panel.js?v=f03178427169';
+import {runPlaytest} from './playtest.js?v=f03178427169';
+import {advanceWalkDistance} from './avatar-motion.js?v=f03178427169';
 
 const byId=id=>document.getElementById(id);
 const movementKeys={
@@ -52,6 +53,7 @@ export class Willowbank {
     this.nextUI=0;
     this.lastLocationSave=0;
     this.lastStep=0;
+    this.walkDistance=0;
     this.toasts=[];
     this.lifecycle();
   }
@@ -70,7 +72,7 @@ export class Willowbank {
       this.loading=false;
       this.recovered=store.recovered;
       this.renderTitle();
-      this.prefetch(()=>this.art.scene(store.state?.player.mapId??'farm',store.state?.chapter??1));
+      this.prefetch(()=>this.art.scene(store.state?.player.mapId??'farm',store.state?.chapter??1,store.state?.look));
     } catch (error) {
       this.loading=false;
       if (error.store) this.store=error.store;
@@ -159,7 +161,7 @@ export class Willowbank {
         if (this.playing) {
           const oldMap=this.player.mapId;
           const newMap=this.state.player.mapId;
-          await this.waitForArt('Opening '+maps[newMap].name+'…',()=>this.art.scene(newMap,this.state.chapter));
+          await this.waitForArt('Opening '+maps[newMap].name+'…',()=>this.art.scene(newMap,this.state.chapter,this.state.look));
           this.resetPosition();
           this.camera.update(this.player,true);
           this.renderer.draw(this,performance.now(),this.now());
@@ -196,7 +198,7 @@ export class Willowbank {
     this.loading=true;
     this.transitioning=true;
     try {
-      await this.waitForArt('Opening '+maps[mapId].name+'…',()=>this.art.scene(mapId,this.state.chapter));
+      await this.waitForArt('Opening '+maps[mapId].name+'…',()=>this.art.scene(mapId,this.state.chapter,this.state.look));
       this.blockedMessage=null;
       this.close();
       this.resetPosition();
@@ -204,6 +206,7 @@ export class Willowbank {
       this.enteredAt=performance.now();
       this.startedMoving=false;
       this.resize();
+      this.renderer.prepareLook(this.state.look);
       this.camera.update(this.player,true,mapId==='farm' && !this.portrait);
       this.renderer.draw(this,performance.now(),this.now());
       this.title.hidden=true;
@@ -242,6 +245,7 @@ export class Willowbank {
 
   resetPosition() {
     this.player={...this.state.player};
+    this.walkDistance=0;
     this.camera.mapId=null;
     this.explicit=null;
     this.focus=null;
@@ -462,6 +466,7 @@ export class Willowbank {
     if (input[0] || input[1]) movePlayer(this.player,input,this.state.decorations);
     this.moving=this.player.x!==beforeX || this.player.y!==beforeY;
     if (this.moving) {
+      this.walkDistance=advanceWalkDistance(this.walkDistance,{x:beforeX,y:beforeY},this.player);
       this.startedMoving=true;
       if (time>=this.lastStep+310) {
         this.sound.play('step',this.state.settings);
@@ -645,7 +650,8 @@ export class Willowbank {
       const final=tasks.length===1?tasks[0]:null;
       const unlocking=command.type==='deliver' && chapter<5 && final?.id===command.order && has(this.state,final.needs);
       if (unlocking) await this.waitForArt('The market is getting ready…',()=>this.art.chapter(chapter+1));
-      if (command.type==='home') await this.waitForArt('Returning to Willow Farm…',()=>this.art.scene('farm',chapter));
+      if (command.type==='home') await this.waitForArt('Returning to Willow Farm…',()=>this.art.scene('farm',chapter,this.state.look));
+      if (command.type==='look') await this.waitForArt('Getting your farmer ready…',()=>this.art.look(command.look));
       const answer=await this.store.command(command,position && this.playing?this.player:null);
       if (answer.confirm) {
         this.show('confirm',{title:'Use these items?',text:answer.message,label:'Use items',
@@ -669,6 +675,7 @@ export class Willowbank {
       }
       this.lastLocationSave=performance.now();
       if (unlocking && this.playing) this.prefetchRoutes();
+      if (command.type==='look') this.renderer.prepareLook(this.state.look);
       if (!quiet && nodes[command.target] && ['water','plant','harvest','feed','collect','quest'].includes(answer.effect)) {
         this.worldEffect={target:nodes[command.target],kind:answer.effect,animal:command.animal,until:this.now()+950};
       }
@@ -677,7 +684,8 @@ export class Willowbank {
       else if (this.modal && this.modal===previous) this.refreshPanel();
       return answer;
     } catch (error) {
-      if (error.code==='asset') this.notify(command.type==='home'?'Willow Farm could not load. Try again.':'The next chapter could not load. Try the delivery again.');
+      if (error.code==='asset') this.notify(command.type==='home'?'Willow Farm could not load. Try again.':
+        command.type==='look'?'The new look could not load. Try again.':'The next chapter could not load. Try the delivery again.');
       else this.saveIssue(error);
       return null;
     } finally { this.pending=false; }

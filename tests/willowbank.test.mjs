@@ -381,8 +381,8 @@ test('Craft cancellation refunds exact inputs until due and pinned spends requir
 test('14: painterly assets ship locally with first-play images below the 5 MB budget',()=>{
   const dir=new URL('../assets/willow/',import.meta.url);
   const png=[...coreImages,'wheatSeed','carrotSeed','wheat0','wheat1','wheat2','carrot0','carrot1','carrot2',
-    'south1','north1','east1','west1','south2','north2','east2','west2'];
-  const webp=[...baseTerrain,'ground-path'];
+    'south1','south2','willow-walk0'];
+  const webp=baseTerrain;
   let bytes=0;
   for (const [list,ext] of [[png,'png'],[webp,'webp']]) for (const id of list) {
     const file=new URL(id+'.'+ext,dir);

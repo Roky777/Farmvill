@@ -18,3 +18,16 @@ The built-in ImageGen tool produced the original cover, terrain paintings, and t
 The original 64-second nature theme uses synthesized plucked tones and light outdoor ambience. The farm theme and short effects reuse the local audio credited in `assets/audio/CREDITS.md`.
 
 Tree placements, ground cover, and wind variation use stable positions across visits. Reduced motion keeps plants and airborne details still.
+
+## Spring palette and walk sheets
+
+Built-in ImageGen produced the spring repaint and full-body walking frames. The game uses these exports in `assets/willow/`.
+
+| Prompt | Runtime export |
+| --- | --- |
+| Preserve the farmer's ochre overalls, boots, proportions, and storybook brushwork. Paint four contact and passing poses from the front, back, right, and left, with opposing arm and leg movement. Render the same cycle with short hair and a high bun. | `willow-walk0.png`, `willow-walk1.png`, `willow-walk2.png` |
+| Paint luminous spring grass, peach-colored village stone, mint riverbank, jade forest, pink-petal orchard, and turquoise water as top-down texture swatches. | `dream-ground-*.webp` |
+| Paint isolated clover, poppies, lupines, buttercups, pink meadow flowers, grasses, ferns, petals, and mossy creek stones with sunlight and clean alpha edges. | Meadow and shoreline PNGs |
+| Paint a spring oak, willow, blossoming cherry, copper peach tree, hydrangea, flowerbox, mossy boulder, and pale cottage fence. | Landmark PNGs |
+
+The walk atlases have 96 × 112 cells, with rows for south, north, east, and west. Advance through the four columns with distance traveled. The breeze bends foliage toward the tips while leaving roots in place. Airborne petals, pollen, and butterfly motion follow the reduced-motion setting.

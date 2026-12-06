@@ -5,8 +5,10 @@ export const artURL=(id,extension='png')=>{
   url.search=sourceVersion;
   return url.href;
 };
-export const coreImages='house coop tree south north east west wheat carrot seed pot soil wet board can bag bouquet shrub fence blossom willow alder rowan youngBlossom riverGrass fern meadowGrass wildflowers fieldstones bramble oatGrass petals'.split(' ');
-export const baseTerrain=['cover','ground-farm','ground-village'];
+export const coreImages=('house coop south north east west wheat carrot seed pot soil wet board can bag bouquet shrub fence '+
+  'alder youngBlossom riverGrass oatGrass dreamOak dreamWillow dreamCherry peachTree hydrangea flowerbox mossRock blossomFence '+
+  'clover poppies lupines buttercups dreamGrass dreamGrassAlt mintFescue pinkMeadow creekPebbles freshFern freshTurf springPetals').split(' ');
+export const baseTerrain=['cover','dream-ground-farm','dream-ground-village','dream-ground-path'];
 const chapterArt={
   2:'chicken egg bread oven feed bench chickenHappy chickenFeedPose',
   3:'strawberry berry jam wood reed sunnyfish stripefin pebblefish lantern workbench jamPot acorn',
@@ -19,7 +21,7 @@ const groups={
   orchard:'picnicTable',grove:'',
 };
 const stages={1:['wheat','carrot'],3:['strawberry'],4:['blueberry'],5:['pumpkin','sunflower']};
-const appearances=['north','south','east','west'].flatMap(direction=>[1,2].map(style=>direction+style));
+const directions=['north','south','east','west'];
 const split=(text='')=>text.split(' ').filter(Boolean);
 const assetError=()=>Object.assign(Error('Willowbank’s pictures could not load. Try again when your connection is ready.'),{code:'asset'});
 
@@ -65,11 +67,16 @@ export class Art {
     return this.require(sprites);
   }
   region(id) {
-    return this.require(split(groups[id]),id==='river'?['ground-river','ground-water']:['ground-'+id]);
+    return this.require(split(groups[id]),id==='river'?['dream-ground-river','dream-ground-water']:['dream-ground-'+id]);
   }
-  scene(id,chapter) {
+  look(look={hair:0}) {
+    const id=look.hair;
+    return this.require(['willow-walk'+id,...(id?directions.map(direction=>direction+id):[])]);
+  }
+  scene(id,chapter,look) {
     return Promise.all([
-      this.require([...coreImages,...appearances],['ground-path','ground-village']),
+      this.require(coreImages,['dream-ground-path','dream-ground-village']),
+      this.look(look),
       this.chapter(chapter),
       this.region(id),
     ]);
