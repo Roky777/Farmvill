@@ -48,6 +48,9 @@ test('starter cove contains the first loop and future landmarks are accessible o
 
 test('a child can water both crops, take repeat catches and sell their first fish for a new bed',()=>{
   const s=island();
+  at(s,'seed-basket');
+  assert.ok(interact(s,'seed-basket').ok);
+  assert.equal(interact(s,'seed-basket').ok,false);
   for (const id of ['wheat-bed','carrot-bed']) {
     at(s,id);
     assert.equal(interact(s,id).ok,true);
@@ -95,6 +98,8 @@ test('the fish bucket and ripe crops preserve rewards when capacity is exhausted
   s.bag.sunnyfish=98;
   assert.ok(interact(s,'cove-fish').ok);
   assert.equal(s.buckets['cove-fish'],undefined);
+  at(s,'seed-basket');
+  interact(s,'seed-basket');
   at(s,'wheat-bed');
   interact(s,'wheat-bed');
   interact(s,'wheat-bed');

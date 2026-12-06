@@ -63,3 +63,9 @@ The built-in image generation tool created the island cabin and the new farmer s
 | `island-farm-action.png` | Draw three planted-foot phases for gardening against transparency in profile, front three-quarter and back three-quarter views. Leave hands free for the in-game tools. |
 
 The expanded map uses three PNG materials in the cached terrain sections. The built-in image generation prompt requested a flat overhead atlas of apple-green grass, warm packed earth and pale beach sand for a bright painterly farming game, with small low-contrast detail and even lighting. The atlas was cropped and blended into repeating grass, trail and sand textures.
+
+| New sprite sheet | Generation prompt summary |
+| --- | --- |
+| `island-tool-actions.png` | Match the reference farmer in profile, forward three-quarter and back three-quarter views. Draw separate planted poses holding the watering can, preparing a fishing cast, reeling and cutting with shears. Keep the PNG background transparent and the feet aligned. |
+
+The sheet was generated with the built-in image tool, then cropped and registered to the farmer's feet. The game mirrors each row to cover six headings. The seed basket uses the existing Sproutville crate and seed packet PNGs.

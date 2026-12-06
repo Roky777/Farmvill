@@ -6,7 +6,7 @@ export const paintedProps=Object.fromEntries(
 );
 export const sproutSprites=new Set((
   'house workbench dev barn soil shop flowerStall lumi board workshop appleTree bridge fence dreamOak mossRock blossomFence '+
-  'mira bag journal feed wheat chicken bird bee wood pot wheat0 wheat1 wheat2 carrot can seed sunflower bread bouquet egg cow wet '+
+  'mira bag journal feed wheat chicken bird bee wood pot crate wheat0 wheat1 wheat2 carrot can seed sunflower bread bouquet egg cow wet '+
   'dreamWillow dreamCherry peachTree alder youngBlossom coop oven jamPot dairy emptyMira miraStall closedPip pipStall fountain bell groveArch blossomSign '+
   'dreamGrass dreamGrassAlt mintFescue freshFern poppies lupines buttercups clover pinkMeadow hydrangea flowerbox freshTurf springPetals '+
   'apple strawberry blueberry pumpkin sunnyfish stripefin pebblefish jam milk cheese reed feedbag bench lantern arch pennant gardenSign '+

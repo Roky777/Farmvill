@@ -1,14 +1,14 @@
-import {Renderer} from './render.js?v=bbff8b4067c6';
-import {noise} from './scenery.js?v=bbff8b4067c6';
-import {strideLength} from './avatar-motion.js?v=bbff8b4067c6';
-import {TILE} from './content.js?v=bbff8b4067c6';
-import {buildings, markers, signs, regionAt, available, openRegion} from './island-map.js?v=bbff8b4067c6';
-import {IslandTerrain, paint, oval} from './island-terrain.js?v=bbff8b4067c6';
-import {goods,phase,HOUR} from './island-state.js?v=bbff8b4067c6';
+import {Renderer} from './render.js?v=86fe5c1e4001';
+import {noise} from './scenery.js?v=86fe5c1e4001';
+import {strideLength} from './avatar-motion.js?v=86fe5c1e4001';
+import {TILE} from './content.js?v=86fe5c1e4001';
+import {buildings, markers, markerById, signs, regionAt, available, openRegion} from './island-map.js?v=86fe5c1e4001';
+import {IslandTerrain, paint, oval} from './island-terrain.js?v=86fe5c1e4001';
+import {goods,phase,HOUR} from './island-state.js?v=86fe5c1e4001';
 
-export const islandArt=('island-cabin island-grass-texture island-trail-texture island-sand-texture island-walk-diagonal island-farm-action house shop mira south north east west willow-walk0 wheat carrot strawberry pumpkin '+
+export const islandArt=('island-cabin island-grass-texture island-trail-texture island-sand-texture island-walk-diagonal island-farm-action island-tool-actions house shop mira south north east west willow-walk0 wheat carrot strawberry pumpkin '+
   'wheat0 wheat1 wheat2 carrot0 carrot1 carrot2 strawberry0 strawberry1 strawberry2 pumpkin0 pumpkin1 pumpkin2 '+
-  'soil wet seed can bag board berry bread bramble dreamOak dreamWillow dreamCherry alder peachTree hydrangea '+
+  'soil wet seed crate can bag board berry bread bramble dreamOak dreamWillow dreamCherry alder peachTree hydrangea '+
   'dreamGrass dreamGrassAlt clover poppies lupines buttercups mintFescue freshFern mossRock creekPebbles bridge reed fence '+
   'shrub bird bee wood sunnyfish stripefin pebblefish wheatSeed carrotSeed strawberrySeed pumpkinSeed shorecrab rod shears').split(' ');
 const look={hair:0,skin:1,shirt:0};
@@ -52,7 +52,10 @@ export class IslandRenderer extends Renderer {
         if (p.kind==='crab') {
           const step=t?Math.sin(t/980+p.phase)*11:0;
           this.sprite('shorecrab',p.x+step,p.y,p.w,p.w,1,step<0);
-        } else this.foliage(p,p.kind==='rock'?0:t,hidden?.61:overhead?.40:1);
+        } else {
+          const brush=app.moving && p.kind==='grass' && Math.hypot(p.x-s.player.x,p.y-s.player.y)<33;
+          this.foliage(p,p.kind==='rock'?0:brush&&t?t+120: t,hidden?.61:overhead?.40:1);
+        }
       }});
     }
     for (const {art,rect:[a,b,d,e],width} of buildings) {
@@ -91,6 +94,12 @@ export class IslandRenderer extends Renderer {
           if (p==='ready') oval(c,x+12,y-20,3,3,'#fff3a8');
         }});
         else if (m.crop && !s.harvested) this.sprite(goods[m.crop].art??m.crop,x,y+2,18,18,.55);
+      } else if (m.type==='seeds') {
+        if (!s.seedsGiven) queue.push({y,draw:()=>{
+          this.sprite('crate',x,y+8,47);
+          this.sprite('wheatSeed',x-7,y-10,20);
+          this.sprite('carrotSeed',x+9,y-8,20);
+        }});
       } else if (m.type==='shop') queue.push({y,draw:()=>this.sprite('mira',x,y+4,37,49)});
       else if (m.type==='berry') queue.push({y,draw:()=>{
         this.sprite('shrub',x,y+9,43);
@@ -115,16 +124,15 @@ export class IslandRenderer extends Renderer {
     queue.push({y,draw:()=>{
       this.shadow(x,y,36);
       const effect=app.effect&&s.age<app.effect.until?app.effect:null;
-      const toolByEffect={water:'can',plant:'seed',harvest:'wheat',clear:'shears',reel:'rod',cast:'rod',collect:'berry'};
-      const action=effect?.effect, useTool=cast?'rod':toolByEffect[action];
-      const progress=effect?1-(effect.until-s.age)/650:0;
-      const farmerAction=useTool&&!s.settings.reduced&&!['cast','reel'].includes(action)&&!cast?progress:null;
+      const action=effect?.effect, progress=effect?1-(effect.until-s.age)/650:0;
+      const toolPose={water:0,cast:progress<.39?1:2,reel:2,clear:3};
+      const holdingTool=Object.hasOwn(toolPose,action)?toolPose[action]:cast?2:null;
       const moving=app.moving&&!s.settings.reduced;
-      this.farmer(x,y,facing,moving,app.distance,moving?null:farmerAction);
-      if (useTool) {
-        const sign=facing.endsWith('west')?-1:1;
-        const fishMotion=t&&['cast','reel'].includes(action)?Math.sin(progress*Math.PI)*10:0;
-        this.sprite(useTool,x+sign*17,y-10-fishMotion,27,34,1,sign<0);
+      if (moving || holdingTool===null || s.settings.reduced) {
+        const gesture=action&&!s.settings.reduced&&['plant','harvest','collect'].includes(action)?progress:null;
+        this.farmer(x,y,facing,moving,app.distance,moving?null:gesture);
+      } else {
+        this.toolFarmer(x,y,facing,holdingTool,progress);
       }
     }});
     queue.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
@@ -142,6 +150,7 @@ export class IslandRenderer extends Renderer {
     }
     if (focus && !cast && !app.dialog.open) this.label(app.label(focus),focus.x,focus.y-46,{size:14});
     c.restore();
+    if (app.guide && !app.dialog.open && !cast) this.drawGuide(app.guide,s,view,t);
     const dusk=Math.max(0,Math.min(1,(s.time-HOUR*10)/(HOUR*4)));
     if (dusk) {
       c.fillStyle='rgba(43,48,105,'+(dusk*.39)+')';c.fillRect(0,0,w,h);
@@ -152,6 +161,22 @@ export class IslandRenderer extends Renderer {
         oval(c,px-view.x+Math.cos(t/740+i)*12,py-view.y+Math.sin(t/810+i)*8,2.1,2.1,'rgba(255,250,160,'+glow+')');
       }
     }
+  }
+  drawGuide(guide,s,view,t) {
+    const m=markerById[guide.target], c=this.ctx;
+    const px=s.player.x-view.x, py=s.player.y-view.y;
+    const x=m.x-view.x, y=m.y-view.y-66;
+    const dx=x-px,dy=y-py, distance=Math.hypot(dx,dy);
+    if (Math.hypot(m.x-s.player.x,m.y-s.player.y)<56) return;
+    const atTarget=x>85&&x<view.width-85&&y>100&&y<view.height-110;
+    const angle=atTarget?Math.PI/2:Math.atan2(dy,dx);
+    const sx=atTarget?x:Math.max(88,Math.min(view.width-88,px+dx/distance*142));
+    const sy=atTarget?y:Math.max(100,Math.min(view.height-114,py+dy/distance*142));
+    const bob=t?Math.sin(t/285)*3:0;
+    c.save();c.translate(sx,sy+bob);c.rotate(angle);
+    c.fillStyle='#ffe48d';c.strokeStyle='#6e593b';c.lineWidth=2.4;
+    c.beginPath();c.moveTo(12,0);c.lineTo(-8,-9);c.lineTo(-8,9);c.closePath();c.fill();c.stroke();
+    c.restore();
   }
   farmer(x,y,facing,moving,distance,action) {
     const diagonal=facing.length>5, left=facing.endsWith('west');
@@ -168,6 +193,16 @@ export class IslandRenderer extends Renderer {
     }
     const avatar=moving?this.walkAvatar(facing,look,distance):this.avatar(facing,look);
     this.sprite(facing,x,y,53,59,1,false,avatar);
+  }
+  toolFarmer(x,y,facing,col,progress) {
+    const c=this.ctx, sheet=this.art.get('island-tool-actions');
+    const row=facing.startsWith('north')?2:facing.length>5||facing==='south'?1:0;
+    const recoil=Math.sin(Math.PI*progress)*(col===2?.09:.045);
+    c.save();c.translate(x,y);
+    if (facing.endsWith('west')) c.scale(-1,1);
+    c.rotate(recoil);
+    c.drawImage(sheet,col*192,row*160,192,160,-43,-75,96,80);
+    c.restore();
   }
   farmerCell(id,col,row,x,y,left) {
     const c=this.ctx, sheet=this.art.get(id);

@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=bbff8b4067c6';
+import {center, TILE} from './content.js?v=86fe5c1e4001';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -70,7 +70,7 @@ export const buildings = [
   {art:'shop',rect:[141,249.4,146,253],width:153},
 ];
 export const signs = [
-  {tile:[98,251],label:'Garden ↗'},
+  {tile:[101,251],label:'Garden ↗'},
   {tile:[102,237],label:'Garden ↗'},
   {tile:[106,252],label:'Starter Pond →'},
   {tile:[133,256],label:'Mira’s Shop →'},
@@ -89,6 +89,7 @@ export const signs = [
 const marker = (id,type,tile,name,extra={}) => ({id,type,tile,name,...center(tile),...extra});
 export const markers = [
   marker('cabin','home',[94,250],'Cabin'),
+  marker('seed-basket','seeds',[97,250],'Seed basket'),
   marker('wheat-bed','plot',[111,233],'Wheat bed',{crop:'wheat'}),
   marker('carrot-bed','plot',[114,234],'Carrot bed',{crop:'carrot'}),
   marker('cove-fish','fish',[121,357],'Cove Beach',{float:[118,363],catches:['sunnyfish','sandfish']}),

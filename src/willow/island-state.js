@@ -1,4 +1,4 @@
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=bbff8b4067c6';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=86fe5c1e4001';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -26,11 +26,14 @@ for (const [id,crop] of Object.entries(crops)) {
   goods[id]={name:crop.name,price:crop.price,art:crop.art};
   goods[id+'Seed']={name:crop.name+' seeds',cost:crop.cost,art:crop.art?'seed':id+'Seed'};
 }
+export const firstSaleFish=s=>!s.sold && Object.keys(s.bag).find(id=>
+  ['sunnyfish','sandfish','minnow','goldfish','pebblefish','stripefin','tidefish','shorecrab'].includes(id));
+
 export const cropRegion={wheat:0,carrot:0,strawberry:1,pumpkin:2,seaBean:3};
 export const tools=['seed','can','rod','shears'];
 export function newIsland() {
   return {version:1,mapRevision:MAP_REVISION,wake:true,player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
-    bag:{wheatSeed:1,carrotSeed:1},beds:{},grown:{},flags:{},catches:{},buckets:{},berries:{},
+    bag:{},seedsGiven:false,beds:{},grown:{},flags:{},catches:{},buckets:{},berries:{},
     sold:false,watered:false,harvested:false,breadDay:0,seed:'wheat',tools:[...tools],
     settings:{music:.26,effects:.48,reduced:false,assist:false}};
 }
@@ -58,6 +61,7 @@ export function readIsland(storage) {
         !Array.isArray(s.tools) || s.tools.length!==tools.length || !tools.every(tool=>s.tools.includes(tool)) ||
         !s.settings || !['music','effects'].every(id=>nonnegative(s.settings[id])&&s.settings[id]<=1) ||
         !['reduced','assist'].every(id=>typeof s.settings[id]==='boolean')) return newIsland();
+    if (typeof s.seedsGiven!=='boolean') s.seedsGiven=true;
     if (s.mapRevision!==MAP_REVISION || !walkable(s.player.x,s.player.y,s.flags) ||
         !facings.includes(s.player.facing)) s.player={...start,facing:'south'};
     s.mapRevision=MAP_REVISION;
@@ -128,6 +132,15 @@ export function reel(s,cast) {
 export function interact(s,id,crop) {
   const m=markerById[id];
   if (s.wake || !m || !canInteract(s.player,m,s.flags)) return no('Walk a little closer.');
+  if (m.type==='seeds') {
+    if (s.time>=MIDNIGHT) return no('Head home to sleep.');
+    const needsSeeds=!s.coins&&!Object.keys(s.beds).length&&!amount(s,'wheatSeed')&&!amount(s,'carrotSeed');
+    if (s.seedsGiven&&!needsSeeds) return no('Mira has more seeds at the shop.');
+    if (Object.keys(s.bag).length>10) return no('Make room for two seed packets.');
+    s.seedsGiven=true;
+    change(s,'wheatSeed',1);change(s,'carrotSeed',1);
+    return ok('Wheat and carrot seeds!','collect');
+  }
   if (m.type==='home') {
     if (s.time>=BEDTIME || s.energy===0) return sleep(s);
     const recoverable=!s.coins && !Object.keys(s.beds).length && !amount(s,'wheatSeed') && !amount(s,'carrotSeed');

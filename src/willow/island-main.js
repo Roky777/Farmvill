@@ -1,11 +1,11 @@
-import {Art,artURL} from './art.js?v=bbff8b4067c6';
-import {Sound} from './audio.js?v=bbff8b4067c6';
-import {clamp,joystick,worldPoint} from './engine.js?v=bbff8b4067c6';
-import {advanceWalkDistance} from './avatar-motion.js?v=bbff8b4067c6';
-import {IslandRenderer,islandArt} from './island-render.js?v=bbff8b4067c6';
-import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=bbff8b4067c6';
+import {Art,artURL} from './art.js?v=86fe5c1e4001';
+import {Sound} from './audio.js?v=86fe5c1e4001';
+import {clamp,joystick,worldPoint} from './engine.js?v=86fe5c1e4001';
+import {advanceWalkDistance} from './avatar-motion.js?v=86fe5c1e4001';
+import {IslandRenderer,islandArt} from './island-render.js?v=86fe5c1e4001';
+import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=86fe5c1e4001';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,newIsland,readIsland,castAt,reel,interact,
-  trade,eat,sleep,tick,releaseCatch} from './island-state.js?v=bbff8b4067c6';
+  trade,eat,sleep,tick,releaseCatch,firstSaleFish} from './island-state.js?v=86fe5c1e4001';
 
 const byId=id=>document.getElementById(id);
 function heading(dx,dy,previous) {
@@ -42,7 +42,7 @@ export class IslandGame {
     this.hud.append(this.joystick);
     this.stick=byId('thumb');
     this.action=byId('action');
-    this.sound=new Sound();
+    this.sound=new Sound({layered:true});
     this.art=new Art();
     this.renderer=new IslandRenderer(this.canvas,this.art);
     this.view={x:0,y:0,width:1152,height:648};
@@ -50,8 +50,10 @@ export class IslandGame {
     this.keys=new Set();
     this.input=[0,0];
     this.distance=0;
+    this.stepDistance=0;
     this.lastSave=0;
     this.lastFrame=0;
+    this.lookAhead={x:0,y:0};
     this.debug=new URLSearchParams(location.search).has('playtest');
   }
   async boot() {
@@ -196,7 +198,7 @@ export class IslandGame {
   }
   tapWorld(event) {
     const {x,y}=worldPoint(this.canvas,this.view,event);
-    const nearby=markers.filter(m=>canInteract(this.s.player,m,this.s.flags)&&Math.hypot(x-m.x,y-m.y)<29)
+    const nearby=markers.filter(m=>(m.type!=='seeds'||!this.s.seedsGiven)&&canInteract(this.s.player,m,this.s.flags)&&Math.hypot(x-m.x,y-m.y)<29)
       .sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y));
     if (nearby.length && !this.cast) this.act(nearby[0]);
     else if (walkable(x,y,this.s.flags)) { this.cast=null;this.target={x,y}; }
@@ -228,8 +230,14 @@ export class IslandGame {
   }
   updateView(snap=false,delta=16.7) {
     const {player}=this.s, v=this.view;
-    const x=clamp(player.x-v.width*.50,0,ISLAND_WIDTH*32-v.width);
-    const y=clamp(player.y-v.height*.52,0,ISLAND_HEIGHT*32-v.height);
+    if (snap) this.lookAhead={x:0,y:0};
+    const direction=player.facing, drift=1-Math.exp(-delta/220);
+    const dx=this.moving&&!this.s.settings.reduced?(direction.endsWith('east')?54:direction.endsWith('west')?-54:0):0;
+    const dy=this.moving&&!this.s.settings.reduced?(direction.startsWith('south')?37:direction.startsWith('north')?-37:0):0;
+    this.lookAhead.x+=(dx-this.lookAhead.x)*drift;
+    this.lookAhead.y+=(dy-this.lookAhead.y)*drift;
+    const x=clamp(player.x-v.width*.50+this.lookAhead.x,0,ISLAND_WIDTH*32-v.width);
+    const y=clamp(player.y-v.height*.52+this.lookAhead.y,0,ISLAND_HEIGHT*32-v.height);
     const blend=snap||this.s.settings.reduced?1:1-Math.exp(-delta/87);
     v.x+=(x-v.x)*blend;v.y+=(y-v.y)*blend;
   }
@@ -288,16 +296,22 @@ export class IslandGame {
     if (!this.moving) this.target=null;
     else {
       this.distance=advanceWalkDistance(this.distance,before,p);
+      this.stepDistance+=Math.hypot(p.x-before.x,p.y-before.y);
+      if (this.stepDistance>=37) {
+        this.stepDistance%=37;
+        this.sound.play('step',this.s.settings);
+      }
       this.sound.sync(this.s.settings,this.area());
     }
   }
   stepFocus() {
     const {player,flags}=this.s;
     const previous=this.focus;
-    const targets=markers.filter(m=>canInteract(player,m,flags)).sort((a,b)=>
+    const targets=markers.filter(m=>(m.type!=='seeds'||!this.s.seedsGiven)&&canInteract(player,m,flags)).sort((a,b)=>
       Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y));
     const distance=m=>Math.hypot(m.x-player.x,m.y-player.y);
-    this.focus=previous && targets.includes(previous) && distance(previous)-distance(targets[0])<8?previous:targets[0];
+    const pickup=targets.find(m=>m.type==='seeds');
+    this.focus=pickup??(previous && targets.includes(previous) && distance(previous)-distance(targets[0])<8?previous:targets[0]);
   }
   preferredCrop(m) {
     return this.manualSeed && this.s.bag[this.s.seed+'Seed']?this.s.seed:m.crop??this.s.seed;
@@ -308,18 +322,25 @@ export class IslandGame {
       case 'home': return s.time>=BEDTIME||!s.energy?'Sleep':'Cabin';
       case 'plot': return {empty:'Sow '+crops[this.preferredCrop(m)].name,dry:'Water',growing:'Growing',ready:'Harvest'}[phase(s,m.id)];
       case 'fish': return s.buckets[m.id]?'Collect catch':'Cast';
-      case 'shop': return 'Trade with Mira';
+      case 'seeds': return 'Take seeds';
+      case 'shop': return firstSaleFish(s)?'Sell fish · +'+goods[firstSaleFish(s)].price:'Trade with Mira';
       case 'clear': return 'Clear · '+m.cost+' coins';
       case 'berry': return 'Pick berries';
       default: return m.name;
     }
   }
   guidance() {
-    if (this.cast || this.s.time>=BEDTIME || this.s.age>=4*60_000) return '';
-    if (!this.s.watered) return this.focus?.type==='plot'?'Sow a seed and give it water.':'Follow the Garden sign ↗';
-    if (!Object.keys(this.s.catches).length) return 'Follow the pond signs to fish while your seeds grow.';
-    if (!this.s.sold) return 'Take a fish to Mira’s shop →';
-    return '';
+    const s=this.s;
+    if (this.cast || this.dialog.open || s.time>=BEDTIME || s.age>=4*60_000 || s.flags['first-brush']) return null;
+    if (!s.seedsGiven) return {target:'seed-basket',text:'Pick up the seed basket.',icon:'seed'};
+    if (!s.watered) {
+      const target=['wheat-bed','carrot-bed'].find(id=>phase(s,id)==='dry')??'wheat-bed';
+      return {target,text:phase(s,target)==='dry'?'Water the soil.':'Plant a seed in the garden.',icon:phase(s,target)==='dry'?'can':'seed'};
+    }
+    if (!Object.keys(s.catches).length) return {target:'pond-fish',text:'Cast at the pond while your seeds grow.',icon:'rod'};
+    if (!s.sold && firstSaleFish(s)) return {target:'mira-shop',text:'Take your fish to Mira.',icon:'sunnyfish'};
+    if (s.coins>=8) return {target:'first-brush',text:'Clear the brambles for another bed.',icon:'shears'};
+    return null;
   }
   refresh() {
     const {s,focus}=this;
@@ -338,9 +359,12 @@ export class IslandGame {
     }
     if (this.coinCount!==s.coins) { this.coinCount=s.coins;byId('coins').textContent=s.coins; }
     if (this.coast!==coast) { this.coast=coast;byId('location').textContent=coast; }
-    const hint=this.guidance();
-    this.hint.hidden=!hint;
-    if (this.hint.textContent!==hint) this.hint.textContent=hint;
+    this.guide=this.guidance();
+    this.hint.hidden=!this.guide;
+    if (this.guide && this.hintText!==this.guide.text) {
+      this.hintText=this.guide.text;
+      this.hint.replaceChildren(icon(this.guide.icon),document.createTextNode(this.guide.text));
+    }
     const label=s.time>=MIDNIGHT?'Return to bed':this.cast?s.age<this.cast.bite?'Watch the bobber':'Reel!':
       focus?this.label(focus):s.time>=BEDTIME||!s.energy?'Return to bed':'Explore';
     if (this.action.textContent!==label) this.action.textContent=label;
@@ -366,7 +390,11 @@ export class IslandGame {
       return;
     }
     if (!target || !canInteract(this.s.player,target,this.s.flags)) return;
-    if (target.type==='shop') return this.show('shop');
+    if (target.type==='shop') {
+      const fish=firstSaleFish(this.s);
+      if (fish) return this.accept(trade(this.s,'sell',fish),target);
+      return this.show('shop');
+    }
     if (target.type==='clear') return this.show('clear',target);
     if (target.type==='fish'&&this.s.buckets[target.id]) return this.show('catch',target);
     if (target.type==='fish') {

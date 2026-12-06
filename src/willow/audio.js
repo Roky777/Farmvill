@@ -7,7 +7,8 @@ const audioURL=(path,relative=base)=>{
 const files={plant:'seed',water:'water',harvest:'harvest',coin:'coins',feed:'animal-chicken',collect:'soft-impact',
   quest:'chime',splash:'water',reel:'chime',step:'step-a',confirm:'wood',back:'soft-impact'};
 export class Sound {
-  constructor() {
+  constructor({layered=false}={}) {
+    this.layered=layered;
     this.started=false;
     this.area=null;
     this.music=[];
@@ -44,12 +45,16 @@ export class Sound {
     this.area=next;
     this.level=settings.music;
     const token=++this.fadeToken, from=this.music.map(audio=>audio.volume), started=performance.now();
-    if (settings.music && this.music[next]) this.music[next].play().catch(()=>{});
+    const levels=this.music.map((_,i)=>i===next?settings.music*.55:
+      this.layered&&next===0&&i===1?settings.music*.13:0);
+    this.music.forEach((audio,i)=>{
+      if (levels[i]&&audio.paused) audio.play().catch(()=>{});
+    });
     const fade=now=>{
       if (token!==this.fadeToken) return;
       const t=Math.max(0,Math.min(1,(now-started)/360));
       this.music.forEach((audio,i)=>{
-        const level=i===next?settings.music*.55:0;
+        const level=levels[i];
         audio.volume=from[i]+(level-from[i])*t;
         if (t===1 && !level) audio.pause();
       });
