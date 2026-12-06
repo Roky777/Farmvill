@@ -91,3 +91,9 @@ Island motion uses the existing PNG foliage. Gusts travel in world space, and th
 The `island-farmer-*.png` sheets use 160 × 160 cells and share a ground anchor at (76, 150). The rows are profile, front three-quarter and back three-quarter. Left directions mirror the corresponding row. Eight walk frames advance using actual ground distance. Brief action poses keep the same anchor, and enough movement interrupts the pose so input stays responsive.
 
 The built-in image tool used the existing farmer as a visual reference. The prompts requested an eight-phase walk with alternating contacts, a standing-to-crouch sequence for planting, a watering-can lift and pour, a fishing wind-up and cast followed by a hold and reel, closed-to-open-to-closed shears, and separate eating and coin gestures. The existing wheat harvest was repacked to the same grid. The fishing line leaves the rod after wind-up. Water droplets appear only during the pour.
+
+## Wind meadows and jungle
+
+The built-in image tool produced the six transparent PNGs used for the wind meadows and jungle. The prompt called for separate sprites in the game's high three-quarter view, with long sweeping grass, pale seedheads, small blossoms, split-leaf undergrowth, a vine-covered tropical tree and a palm. The six cutouts are `island-grass-sweep.png`, `island-grass-seedheads.png`, `island-grass-flowers.png`, `island-jungle-leaves.png`, `island-jungle-vines.png` and `island-jungle-palm.png`.
+
+Meadows are placed a little back from paths. The taller grass bends in several bands from its roots to its tips. Jungle plants cluster in pockets around Starter Cove and fill in around Fern Hollow. Overlapping foliage fades near the player. Warm shafts of light, drifting pollen and dusk fireflies keep the clearings luminous.

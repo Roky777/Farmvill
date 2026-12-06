@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=5789130d45d5';
+import {center, TILE} from './content.js?v=af70ec6dc8d4';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -12,7 +12,7 @@ export const outline = worldScale([[3,13],[4,8],[8,5],[12,3],[17,4],[22,2],[27,3
 const region = (name, color, points) => ({name,color,shape:worldScale(points)});
 export const regions = [
   region('Starter Cove','#a9d774',[[0,12],[6,11.5],[10,11.5],[15,13],[18,15],[21,19],[21,23],[19,26],[20,31],[18,36],[0,36]]),
-  region('Fern Hollow','#92c773',[[0,0],[26,0],[26,9],[25,12],[22,15],[21,19],[18,15],[15,13],[10,11.5],[6,11.5],[0,12]]),
+  region('Fern Hollow','#5eab72',[[0,0],[26,0],[26,9],[25,12],[22,15],[21,19],[18,15],[15,13],[10,11.5],[6,11.5],[0,12]]),
   region('Willow River','#92ce8a',[[26,0],[48,0],[48,15],[40,16],[36,18],[30,18],[26,20],[24,23],[21,23],[21,19],[22,15],[25,12],[26,9]]),
   region('Shell Beach','#bcd881',[[48,15],[48,36],[18,36],[20,31],[19,26],[21,23],[24,23],[26,20],[30,18],[36,18],[40,16]]),
 ];
