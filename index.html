@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#294944">
+  <link rel="icon" type="image/png" href="./assets/willow/wheat.png?v=1fb7ec252284">
+  <title>Willowbank Market</title>
+  <link rel="stylesheet" href="./willow.css?v=1fb7ec252284">
+</head>
+<body>
+<main id="willow">
+  <section id="game-frame" aria-label="Willowbank Market">
+    <canvas id="world" width="960" height="540" tabindex="-1" aria-label="Walkable village and farm" hidden></canvas>
+    <section id="title-screen" aria-label="Title screen" hidden>
+      <div class="title-copy">
+        <div class="title-illustration" aria-hidden="true"></div>
+        <h1>Willowbank<br>Market</h1>
+        <p>Grow your farm.<br>Bring the market to life.</p>
+        <div id="save-notice"></div>
+        <div id="title-actions"><p role="status">Opening Willowbank…</p></div>
+      </div>
+    </section>
+    <section id="hud" aria-label="Game controls" hidden>
+      <header class="top-bar">
+        <div id="balance" class="counter"><span class="coin" aria-hidden="true">◉</span> <span id="coins">10</span></div>
+        <button id="objective" class="objective"></button>
+        <nav aria-label="Game menus" class="hud-nav">
+          <button id="bag" class="small" aria-label="Bag (I)"><span aria-hidden="true">▣</span><span>Bag</span></button>
+          <button id="journal" class="small" aria-label="Journal (J)"><span aria-hidden="true">▤</span><span>Journal</span></button>
+          <button id="pause" class="small" aria-label="Pause (Escape)"><span aria-hidden="true">Ⅱ</span><span>Pause</span></button>
+        </nav>
+      </header>
+      <div id="location" class="location"></div>
+      <button id="playtest-launch" aria-label="Playtest tools (F2)" hidden><span aria-hidden="true">⚙</span> Playtest</button>
+      <div id="announcements" role="status" aria-live="polite"></div>
+      <div id="editor-bar" hidden></div>
+      <div class="bottom-bar">
+        <div id="joystick" aria-label="Movement joystick"><div class="joystick-ring"></div><div id="thumb"></div></div>
+        <div class="tool-buttons">
+          <button id="seed-chip" class="chip"></button>
+          <button id="help" class="chip" aria-label="Controls">?</button>
+        </div>
+        <div class="right-controls">
+          <button id="nearby" class="chip" hidden>Nearby</button>
+          <button id="detail" class="chip" hidden>Plot</button>
+          <button id="action" class="action" disabled><span aria-hidden="true">✦</span> Explore</button>
+        </div>
+      </div>
+    </section>
+    <section id="celebration" aria-label="Market Day celebration" hidden>
+      <div><p>Willowbank Market is open</p><button id="skip-celebration">Skip celebration</button></div>
+    </section>
+    <div id="fade" aria-hidden="true"></div>
+    <div id="scene-loading" class="loading-screen" role="status" aria-live="polite">
+      <div class="loading-card"><span class="loading-mark" aria-hidden="true"></span>
+        <p id="scene-loading-text">Opening Willowbank…</p>
+      </div>
+    </div>
+    <dialog id="sheet" aria-labelledby="sheet-title">
+      <header><h2 id="sheet-title"></h2><button id="close-sheet" aria-label="Close">×</button></header>
+      <div id="sheet-body"></div>
+      <p id="sheet-loading" role="status" hidden></p>
+    </dialog>
+  </section>
+</main>
+<script type="module" src="./willow.js?v=1fb7ec252284"></script>
+</body>
+</html>
