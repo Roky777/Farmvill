@@ -1,27 +1,17 @@
 # Willowbank Market
 
-Run `npm start` and open `http://localhost:5173/`. The game includes its local art, music, sound effects, and font. Play in landscape. Turn a phone sideways to start or resume.
+Willowbank is a landscape browser game. Wake in the cabin above Starter Cove, grow wheat and carrots, fish at the beach or pond, and trade with Mira. Clearing paths opens Fern Hollow, Willow River, and Shell Beach.
 
-- Move with WASD, the arrow keys, or the lower-left joystick.
-- Walk up to something and tap it or the gold action button. On a keyboard, press E or Space to act and Q to switch between nearby targets.
-- Tap Bag to see your items as picture squares. Tap Journal to see your next goal and find it on the path. J opens the journal, I opens the bag, and Escape pauses.
-- The first wheat is ready 45 seconds after watering. Crops, fed animals, and recipes keep their completion times while the game is closed.
-- Follow the journal through the five market chapters. After Market Day, the farm, fishing spots, scrapbook, and repeatable orders stay open.
+- [Island game design document](Willowbank_Market_GDD_v2.docx)
+- [Standalone game and controls](STANDALONE.md)
+- [Artwork and audio](WILLOWBANK_ART.md)
 
-Progress is saved in the current browser and site origin. Settings has a confirmed Restart option. In the source repository, the original portrait game's saves use their existing keys and Willowbank has its own save slot.
+Run `npm start` and open `http://localhost:5173/`. Add `?playtest` for scene jumps, crop ripening, energy, coins, path unlocks, and clock checks. The previous market campaign is available at `?campaign`, with its original save.
 
-`npm run build` creates a versioned static site in `dist/`. Serve that directory over HTTP(S) for deployment. `npm test` runs the standalone gameplay, persistence, and loading checks.
+Run `npm run build` to produce the standalone site in `dist/`.
 
-## Playtest tools
+## Verification
 
-Open \`index.html?debug=1\`, then use **Playtest tools** on the title screen or tap **Playtest** during the game. **F2** toggles the same menu on desktop.
+Run `npm test`. The island tests verify access to each area, planting and harvesting, fishing and selling, full bags, energy, midnight, and reload. The campaign tests still cover its existing progression and saves.
 
-- **Checkpoints** loads an opening, chapter, ready harvest, or Market Day scenario.
-- **Travel** jumps directly to unlocked locations such as the oven or a fishing spot.
-- **Tools** advances the playtest clock, fills a pinned delivery, adds coins and supplies, or grants individual items.
-
-The playtest farm and its clock persist across reloads in a separate save. Open the game without \`?debug=1\` to return to your regular farm.
-
-## GDD coverage
-
-The five-chapter campaign and all seven activities are playable. The current build plays in landscape and uses the simplified bag and journal. Villagers use single dialogue cards. Remaining release checks include physical phone and low-end performance, Safari and Edge validation, and supervised Grades 1–3 playtesting.
+Physical phone performance, Safari and Edge release checks, and supervised Grades 1–3 playtesting remain to be verified.

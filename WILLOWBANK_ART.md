@@ -51,3 +51,13 @@ Willowbank reuses original Sproutville atlas cutouts for the farmhouse, barn, br
 | Match the original Sproutville's heavy dark contours, saturated colors, and clear cartoon shapes for the gameplay buildings, crops, fish, supplies, and plants. | `assets/willow/sprout-*.png` |
 | Draw four contact and passing poses in each direction for the straw hat, short hair, and bun options. Preserve the source farmer's blue overalls and green shirt. | `sprout-willow-walk0.png`, `sprout-willow-walk1.png`, `sprout-willow-walk2.png` |
 | Paint a bright farm cover and simple lawn, dirt, paving, and water materials. Use the game maps to place paths and riverbanks. | `sprout-cover.webp` and the five `sprout-<area>.webp` backgrounds |
+
+## Island opening art
+
+The built-in image generation tool created the island cabin and the new farmer sheets. The cabin PNG is the playable wake-up scene. Existing Sproutville PNGs supply the outdoor buildings, foliage, crops, and items. World geometry determines the shoreline, trails, collision, and where ripples appear.
+
+| Asset | Generation prompt summary |
+| --- | --- |
+| `island-cabin.png` | Illustrate the inside of the reference farm cottage in a wide game cutaway. Show the mint bed, teal door and sunlight through a window overlooking the turquoise sea. Match the cottage's bold brown outlines and warm orange wood. |
+| `island-walk-diagonal.png` | Keep the reference farmer's straw hat, green shirt and cobalt overalls. Draw four walking phases each for front and back three-quarter views facing right, aligned on a transparent sheet. Mirror both rows in game for the left-facing views. |
+| `island-farm-action.png` | Draw three planted-foot phases for gardening against transparency in profile, front three-quarter and back three-quarter views. Leave hands free for the in-game tools. |

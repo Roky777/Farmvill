@@ -1,0 +1,141 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {markers,markerById,start,walkable,available,openRegion,regionAt,contains,outline,isWater} from '../src/willow/island-map.js';
+import {SAVE,HOUR,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat} from '../src/willow/island-state.js';
+
+const island=()=>({...newIsland(),wake:false});
+const at=(s,id)=>Object.assign(s.player,{x:markerById[id].x,y:markerById[id].y});
+
+function reachable(flags) {
+  const queue=[[start.x,start.y,0]], distances=new Map([[start.x+','+start.y,0]]);
+  for (const [x,y,steps] of queue) for (const [dx,dy] of [[0,8],[8,0],[0,-8],[-8,0]]) {
+    const next=[x+dx,y+dy], key=next.join(',');
+    if (!distances.has(key)&&walkable(...next,flags)) {
+      distances.set(key,steps+8);
+      queue.push([...next,steps+8]);
+    }
+  }
+  return distances;
+}
+
+test('starter cove contains the first loop and future landmarks are accessible only after expansion',()=>{
+  const flags={}, gates=['first-brush','fern-path','river-path','shell-path'];
+  for (let step=0;step<=gates.length;step++) {
+    const distances=reachable(flags);
+    for (const m of markers) {
+      const key=m.x+','+m.y;
+      if (available(m,flags)) assert.ok(distances.has(key),m.id);
+      if (regionAt(m.x,m.y)>openRegion(flags)) assert.ok(!distances.has(key),m.id);
+      if (m.float) {
+        const [x,y]=m.float.map(n=>n+.5);
+        assert.ok(isWater(x,y)||!contains(x,y,outline),m.id);
+      }
+    }
+    if (!step) {
+      const beach=markerById['cove-fish'], distance=distances.get(beach.x+','+beach.y);
+      assert.ok(distance/112>=2 && distance/112<=5);
+    }
+    if (gates[step]) flags[gates[step]]=true;
+  }
+});
+
+test('a child can water both crops, take repeat catches and sell their first fish for a new bed',()=>{
+  const s=island();
+  for (const id of ['wheat-bed','carrot-bed']) {
+    at(s,id);
+    assert.equal(interact(s,id).ok,true);
+    assert.equal(phase(s,id),'dry');
+    assert.equal(interact(s,id).ok,true);
+  }
+  at(s,'cove-fish');
+  const first=castAt(s,'cove-fish');
+  assert.equal(first.bite,2000);
+  assert.equal(first.end,Infinity);
+  tick(s,19_000);
+  assert.equal(reel(s,first).ok,true);
+  const second=castAt(s,'cove-fish');
+  assert.equal(reel(s,second).ok,false);
+  tick(s,second.bite-s.age);
+  assert.equal(reel(s,second).ok,true);
+  assert.deepEqual(s.bag,{sunnyfish:1,sandfish:1});
+  at(s,'mira-shop');
+  assert.equal(trade(s,'sell','sunnyfish').ok,true);
+  assert.equal(s.coins,8);
+  at(s,'first-brush');
+  assert.equal(interact(s,'first-brush').ok,true);
+  assert.equal(interact(s,'first-brush').ok,false);
+  assert.equal(s.coins,0);
+  assert.ok(available(markerById['extra-bed'],s.flags));
+  tick(s,8000);
+  at(s,'wheat-bed');
+  assert.equal(interact(s,'wheat-bed').ok,true);
+  at(s,'carrot-bed');
+  assert.equal(interact(s,'carrot-bed').ok,true);
+  assert.equal(s.bag.wheat,2);
+  assert.equal(s.bag.carrot,2);
+});
+
+test('the fish bucket and ripe crops preserve rewards when capacity is exhausted',()=>{
+  const s=island();
+  s.bag.sunnyfish=99;
+  at(s,'cove-fish');
+  const hook=castAt(s,'cove-fish');
+  tick(s,2000);
+  assert.ok(reel(s,hook).ok);
+  assert.equal(s.buckets['cove-fish'],'sunnyfish');
+  assert.equal(castAt(s,'cove-fish'),null);
+  assert.equal(interact(s,'cove-fish').ok,false);
+  s.bag.sunnyfish=98;
+  assert.ok(interact(s,'cove-fish').ok);
+  assert.equal(s.buckets['cove-fish'],undefined);
+  at(s,'wheat-bed');
+  interact(s,'wheat-bed');
+  interact(s,'wheat-bed');
+  tick(s,20_000);
+  s.bag.wheat=98;
+  assert.equal(interact(s,'wheat-bed').ok,false);
+  assert.equal(phase(s,'wheat-bed'),'ready');
+});
+
+test('active time, mid-cast reload and midnight recovery preserve island progress',()=>{
+  const s=island();
+  s.coins=8;
+  at(s,'first-brush');
+  interact(s,'first-brush');
+  at(s,'cove-fish');
+  const cast=castAt(s,'cove-fish');
+  assert.equal(reel(s,cast).ok,false);
+  tick(s,HOUR);
+  const restored=readIsland({getItem:key=>key===SAVE?JSON.stringify(s):null});
+  assert.deepEqual(restored,s);
+  assert.equal(restored.time,HOUR);
+  restored.bag.berry=1;
+  assert.ok(eat(restored,'berry').ok);
+  restored.time=MIDNIGHT-10;
+  tick(restored,100);
+  assert.ok(restored.energy<100);
+  tick(restored,FAINT-restored.time);
+  assert.equal(restored.day,2);
+  assert.equal(restored.energy,50);
+  assert.deepEqual(restored.player,{...start,facing:'south'});
+  assert.equal(restored.flags['first-brush'],true);
+  assert.equal(readIsland({getItem:()=>'{bad JSON'}).day,1);
+});
+
+test('region prices unlock nearby pockets and zero-coin seed recovery stays available',()=>{
+  const s=island();
+  s.bag={};
+  at(s,'cabin');
+  assert.ok(interact(s,'cabin').ok);
+  assert.deepEqual(s.bag,{wheatSeed:1,carrotSeed:1});
+  s.coins=200;
+  at(s,'mira-shop');
+  assert.equal(trade(s,'buy','strawberrySeed').ok,false);
+  for (const id of ['first-brush','fern-path','river-path','shell-path']) {
+    at(s,id);
+    assert.ok(interact(s,id).ok);
+  }
+  assert.equal(s.coins,44);
+  at(s,'mira-shop');
+  assert.ok(trade(s,'buy','seaBeanSeed').ok);
+});

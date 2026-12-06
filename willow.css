@@ -1,4 +1,4 @@
-@font-face{font-family:Willow;src:url("./assets/fredoka.woff2?v=1c22edcaf573") format("woff2");font-display:swap;font-weight:300 700}
+@font-face{font-family:Willow;src:url("./assets/fredoka.woff2?v=543c0d908562") format("woff2");font-display:swap;font-weight:300 700}
 :root{color-scheme:light;--ink:#273b39;--dark:#233e3a;--paper:#fff1d4;--cream:#fff9e8;--gold:#f5cb70;--green:#34594d;--coral:#b85438;--line:#523d2d;--muted:#58685e;font-family:Willow,system-ui,sans-serif;background:#203734;color:var(--ink)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -16,10 +16,10 @@ button.primary,.action{background:var(--gold);border-color:#79502d;color:#383322
 button.primary:hover:not(:disabled),.action:hover:not(:disabled){background:#ffe39b}
 button.secondary{background:#e8edd6}
 button.danger{color:#922c1d;background:#fce6cc}
-#title-screen{background:#dfc68e url("./assets/willow/sprout-cover.webp?v=1c22edcaf573") center/cover no-repeat}
+#title-screen{background:#dfc68e url("./assets/willow/sprout-cover.webp?v=543c0d908562") center/cover no-repeat}
 #title-screen::before{content:"";position:absolute;inset:0;background:linear-gradient(92deg,#fbeac8ed 0%,#fbeac8c9 24%,#fbeac81d 51%,transparent 68%);pointer-events:none}
 .title-copy{position:absolute;inset:9% auto 6% 6%;width:min(37%,440px);display:flex;align-items:flex-start;flex-direction:column;justify-content:center}
-.title-illustration{width:clamp(33px,7cqh,68px);height:clamp(27px,7cqh,68px);background:url("./assets/willow/sprout-wheat.png?v=1c22edcaf573") left center/contain no-repeat;transform:rotate(-14deg);margin:0 0 3px 5px}
+.title-illustration{width:clamp(33px,7cqh,68px);height:clamp(27px,7cqh,68px);background:url("./assets/willow/sprout-wheat.png?v=543c0d908562") left center/contain no-repeat;transform:rotate(-14deg);margin:0 0 3px 5px}
 h1,h2,h3,p{margin:0}
 h1{font-family:Georgia,serif;color:#244a42;letter-spacing:-.057em;font-size:clamp(38px,10.7cqh,118px);line-height:.89;text-shadow:0 1px #fff3cf;font-weight:700}
 .title-copy>p{font-size:clamp(16px,3.25cqh,32px);color:#304b40;line-height:1.18;margin:clamp(8px,2.6cqh,25px) 0}
@@ -202,3 +202,54 @@ h1{font-family:Willow,system-ui,sans-serif;font-weight:700;letter-spacing:-.035e
 .bag-square,.journal-tile{border-width:2px}
 .action{border:2px solid #7b471f;border-radius:14px}
 .action img{width:27px;height:27px}
+
+/* Willowbank Island */
+.island-game .top-bar{align-items:center;justify-content:flex-start;gap:8px}
+.island-game .hud-nav{margin-left:auto}
+.island-status{display:flex;align-items:center;gap:8px;padding:6px 8px;color:#fff5d7;background:#29483dea;border:1px solid #f0d8a080;border-radius:10px;line-height:1}
+.island-status time{white-space:nowrap}
+.island-energy{display:flex;gap:3px}
+.island-energy i{width:10px;height:15px;border-radius:3px;border:1px solid #e8edb28c;background:#1e4234}
+.island-energy i.full{background:#a7dc69;border-color:#d5f294}
+.island-hint{padding:7px 12px;color:#304637;background:#fff2cde8;border:1px solid #bea979;border-radius:12px;max-width:37cqw;font-size:clamp(12px,2.8cqh,18px);line-height:1.12}
+.island-game .location{background:#29483dbb}
+.island-game .bottom-bar{display:block}
+.island-game .right-controls{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:0}
+.island-game #joystick{position:absolute;transform:translate(-50%,-50%);pointer-events:none;width:88px;height:88px;min-width:88px;z-index:2}
+.island-game #thumb{width:36px;height:36px;margin:-18px}
+.island-tray{position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;gap:5px;padding:5px;border-radius:12px;background:#273f37d9}
+.island-tray button,.island-bag-tools button{display:grid;place-items:center;padding:3px;border-radius:9px;background:#fff1cd}
+.island-tray button img,.island-bag-tools button img{width:32px;height:32px;object-fit:contain;pointer-events:none}
+.island-tray button[aria-pressed=true]{background:#ffe08c;border-color:#a46738;box-shadow:inset 0 0 0 2px #fff0b5,0 2px #613d28}
+.island-game .action{min-width:102px;max-width:27cqw}
+.island-wake{position:absolute;z-index:1;left:50%;bottom:11%;transform:translateX(-50%);padding:10px 28px;font-size:clamp(20px,5.5cqh,34px);border:3px solid #955032;border-radius:16px;box-shadow:0 4px #77442d,0 0 35px #fff2aaaf;color:#4e352a}
+.island-wake:active:not(:disabled){transform:translate(-50%,2px)}
+.island-awake #world{animation:island-open 320ms ease-out}
+@keyframes island-open{from{filter:brightness(.65) saturate(.8)}to{filter:brightness(1) saturate(1)}}
+.island-slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.island-slot{display:grid;place-items:center;position:relative;min-width:0;aspect-ratio:1;padding:4px;background:#f5e6bd;border:1px solid #ae9370;border-radius:9px}
+.island-slot img{width:72%;height:72%;max-height:45px;object-fit:contain}
+.island-slot b{position:absolute;right:4px;bottom:2px;padding:0 4px;border-radius:6px;background:#325948;color:#fff4d5;font-size:14px}
+.island-slot.vacant{box-shadow:inset 0 1px 3px #b1936545;background:#f0e2c3}
+.island-bag-detail{color:#425e50;font-size:14px}
+.island-bag-footer,.island-bag-tools,.island-shop-row{display:flex;align-items:center;gap:7px}
+.island-bag-footer{justify-content:space-between}
+.island-bag-tools .selected{outline:2px solid #936849}
+.island-settings{padding:4px;font-size:24px}
+.island-shop-row{flex-wrap:wrap}
+.island-shop-row .island-slot{width:59px}
+.island-shop-buy{display:grid;justify-items:center;padding:4px 6px;font-size:13px}
+.island-shop-buy img{width:29px;height:29px;object-fit:contain}
+.island-game #playtest-launch{top:auto;bottom:68px;font-size:13px;padding:5px 8px;min-height:34px}
+.cabin-door-ready .island-wake{left:88%;bottom:22%;white-space:nowrap}
+.cabin-door-ready::after{content:'';position:absolute;right:4.5%;top:31%;width:11%;height:45%;border-radius:45% 45% 10px 10px;box-shadow:0 0 27px #fff4a4,inset 0 0 14px #fff1a6;pointer-events:none}
+@media(max-width:680px){
+  .island-game .top-bar{gap:5px}
+  .island-game .counter{min-width:48px;font-size:16px;padding-inline:4px}
+  .island-status{gap:4px;font-size:13px}
+  .island-energy i{width:6px;height:10px}
+  .island-hint{max-width:32cqw;padding:5px}
+  .island-tray button,.island-bag-tools button{min-width:44px;min-height:44px}
+  .island-tray{gap:3px;padding:3px}
+}
+.island-game .actions>img{width:40px;height:40px;object-fit:contain}

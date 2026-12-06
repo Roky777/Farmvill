@@ -1,0 +1,571 @@
+import {Art,artURL} from './art.js?v=543c0d908562';
+import {Sound} from './audio.js?v=543c0d908562';
+import {clamp,joystick,worldPoint} from './engine.js?v=543c0d908562';
+import {advanceWalkDistance} from './avatar-motion.js?v=543c0d908562';
+import {IslandRenderer,islandArt} from './island-render.js?v=543c0d908562';
+import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable} from './island-map.js?v=543c0d908562';
+import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,newIsland,readIsland,castAt,reel,interact,
+  trade,eat,sleep,tick,releaseCatch} from './island-state.js?v=543c0d908562';
+
+const byId=id=>document.getElementById(id);
+function heading(dx,dy,previous) {
+  const horizontal=dx<0?'west':'east', vertical=dy<0?'north':'south';
+  if (Math.abs(dy)<Math.abs(dx)*.42) return horizontal;
+  if (Math.abs(dx)<Math.abs(dy)*.22) return vertical+(previous.endsWith('west')?'west':'east');
+  return vertical+horizontal;
+}
+
+const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
+const tools={seed:'Seeds',can:'Watering can',rod:'Fishing rod',shears:'Shears'};
+function el(tag,attributes={},text='') {
+  const node=document.createElement(tag);
+  for (const [name,value] of Object.entries(attributes)) node.setAttribute(name,value);
+  node.textContent=text;
+  return node;
+}
+function button(label,click,cls='') {
+  const node=el('button',{type:'button',class:cls},label);
+  node.addEventListener('click',click);
+  return node;
+}
+const icon=(id,alt='')=>el('img',{src:artURL(goods[id]?.art??id),alt,draggable:'false'});
+
+export class IslandGame {
+  constructor() {
+    this.frame=byId('game-frame');
+    this.canvas=byId('world');
+    this.hud=byId('hud');
+    this.dialog=byId('sheet');
+    this.body=byId('sheet-body');
+    this.rotate=byId('rotate-prompt');
+    this.joystick=byId('joystick');
+    this.hud.append(this.joystick);
+    this.stick=byId('thumb');
+    this.action=byId('action');
+    this.sound=new Sound();
+    this.art=new Art();
+    this.renderer=new IslandRenderer(this.canvas,this.art);
+    this.view={x:0,y:0,width:960,height:540};
+    this.s=readIsland(localStorage);
+    this.keys=new Set();
+    this.input=[0,0];
+    this.distance=0;
+    this.lastSave=0;
+    this.lastFrame=0;
+    this.debug=new URLSearchParams(location.search).has('playtest');
+  }
+  async boot() {
+    this.frame.classList.add('island-game');
+    byId('balance').after(this.status=el('div',{class:'island-status'}));
+    byId('objective').replaceWith(this.hint=el('p',{class:'island-hint',role:'status'}));
+    byId('journal').hidden=true;
+    byId('pause').hidden=true;
+    this.frame.append(this.wake=button('Wake up',()=>this.wakeUp(),'island-wake primary'));
+    this.wake.hidden=true;
+    this.insideReady=false;
+    this.tray=el('div',{class:'island-tray','aria-label':'Tools'});
+    this.hud.querySelector('.bottom-bar').append(this.tray);
+    this.joystick.hidden=true;
+    this.canvas.setAttribute('aria-label','Willowbank Island. Move with arrows or drag on the left.');
+    this.renderTools();
+    if (this.debug) {
+      byId('playtest-launch').hidden=false;
+      byId('playtest-launch').onclick=()=>this.show('playtest');
+    }
+    try {
+      await Promise.all([this.art.require(islandArt),document.fonts.load('600 16px Willow')]);
+      this.renderer.terrain();
+      this.renderer.prepareLook({hair:0,skin:1,shirt:0});
+    } catch {
+      const loading=byId('scene-loading');
+      loading.replaceChildren(button('Retry opening Willowbank',()=>location.reload(),'primary'));
+      return;
+    }
+    this.bind();
+    this.resize();
+    this.updateView(true);
+    this.stepFocus();
+    this.refresh();
+    this.canvas.hidden=false;
+    byId('scene-loading').hidden=true;
+    requestAnimationFrame(time=>this.animate(time));
+  }
+  bind() {
+    this.action.onclick=()=>this.act();
+    byId('bag').onclick=()=>this.dialog.open?this.dialog.close():this.show('bag');
+    byId('close-sheet').onclick=()=>this.dialog.close();
+    this.dialog.addEventListener('close',()=>{
+      this.menu=null;
+      this.canvas.focus({preventScroll:true});
+      this.refresh();
+    });
+    window.addEventListener('resize',()=>this.resize());
+    window.addEventListener('blur',()=>this.resetInput());
+    document.addEventListener('visibilitychange',()=>{
+      this.lastFrame=0;
+      this.resetInput();
+      this.save();
+      this.sound.setMuted(document.hidden||this.upright,this.s.settings,this.area());
+    });
+    window.addEventListener('pagehide',()=>this.save());
+    window.addEventListener('keydown',event=>{
+      const key=event.key.toLowerCase();
+      if (this.upright || this.dialog.open) return;
+      if (this.debug && key==='f2') { event.preventDefault();this.show('playtest');return; }
+      if (this.s.wake) return;
+      if (movement[key]) {
+        event.preventDefault();
+        if (event.repeat && !this.keys.has(key)) return;
+        this.keys.add(key);
+        this.target=null;
+        this.cast=null;
+      } else if (!event.repeat && key==='i') {
+        event.preventDefault();this.show('bag');
+      } else if (!event.repeat && (key==='e'||key===' '&&event.target.tagName!=='BUTTON')) {
+        event.preventDefault();this.act();
+      } else if (/^[1-4]$/.test(key)) {
+        this.selectTool(this.s.tools[Number(key)-1]);
+      }
+    });
+    window.addEventListener('keyup',event=>this.keys.delete(event.key.toLowerCase()));
+    this.canvas.addEventListener('pointerdown',event=>this.pointerDown(event));
+    this.canvas.addEventListener('pointermove',event=>this.pointerMove(event));
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+      this.canvas.addEventListener(event,e=>{
+        if (this.pointer?.id!==e.pointerId) return;
+        const tap=event==='pointerup'&&!this.pointer.moved;
+        this.releaseStick();
+        if (tap) this.tapWorld(e);
+      });
+    }
+  }
+  area() { return regionAt(this.s.player.x,this.s.player.y)===0?'farm':'island'; }
+  resize() {
+    this.resetInput();
+    this.upright=innerHeight>innerWidth;
+    if (this.upright && !this.rotate.open) this.rotate.showModal();
+    if (!this.upright && this.rotate.open) this.rotate.close();
+    this.sound.setMuted(this.upright||document.hidden,this.s.settings,this.area());
+    this.renderer.resize(this.view);
+  }
+  resetInput() {
+    this.keys.clear();
+    this.target=null;
+    this.releaseStick();
+  }
+  releaseStick() {
+    this.input=[0,0];
+    this.pointer=null;
+    this.joystick.hidden=true;
+  }
+  pointerDown(e) {
+    if (this.s.wake || this.upright || this.dialog.open || this.pointer || e.button!==0) return;
+    this.sound.unlock(this.s.settings,this.area());
+    const box=this.canvas.getBoundingClientRect();
+    if (e.pointerType==='mouse' || e.clientX-box.left>box.width/2) {
+      this.tapWorld(e);
+      return;
+    }
+    this.target=null;
+    this.pointer={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+    this.canvas.setPointerCapture(e.pointerId);
+    this.pointerMove(e);
+  }
+  pointerMove(e) {
+    const p=this.pointer;
+    if (p?.id!==e.pointerId) return;
+    let dx=e.clientX-p.x,dy=e.clientY-p.y;
+    const r=44,length=Math.hypot(dx,dy);
+    if (length>8) { p.moved=true;this.cast=null; }
+    if (length>r) {
+      p.x+=dx*(1-r/length);
+      p.y+=dy*(1-r/length);
+      dx=e.clientX-p.x;dy=e.clientY-p.y;
+    }
+    const bounds=this.frame.getBoundingClientRect();
+    this.joystick.hidden=false;
+    this.joystick.style.left=(p.x-bounds.left)+'px';
+    this.joystick.style.top=(p.y-bounds.top)+'px';
+    this.stick.style.transform='translate('+dx+'px,'+dy+'px)';
+    this.input=joystick(dx,dy,r);
+  }
+  tapWorld(event) {
+    const {x,y}=worldPoint(this.canvas,this.view,event);
+    const nearby=markers.filter(m=>canInteract(this.s.player,m,this.s.flags)&&Math.hypot(x-m.x,y-m.y)<29)
+      .sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y));
+    if (nearby.length && !this.cast) this.act(nearby[0]);
+    else if (walkable(x,y,this.s.flags)) { this.cast=null;this.target={x,y}; }
+  }
+  wakeUp() {
+    if (!this.s.wake || this.upright) return;
+    if (!this.insideReady) {
+      this.insideReady=true;
+      this.wake.textContent='Go outside';
+      this.sound.unlock(this.s.settings,this.area());
+      this.sound.play('quest',this.s.settings);
+      this.frame.classList.add('cabin-door-ready');
+      return;
+    }
+    this.insideReady=false;
+    this.wake.textContent='Wake up';
+    this.frame.classList.remove('cabin-door-ready');
+    this.s.wake=false;
+    this.s.player={...start,facing:'south'};
+    this.sound.unlock(this.s.settings,this.area());
+    this.sound.play('quest',this.s.settings);
+    this.canvas.focus({preventScroll:true});
+    this.frame.classList.remove('island-awake');
+    void this.canvas.offsetWidth;
+    this.frame.classList.add('island-awake');
+    this.updateView(true);
+    this.save();
+    this.refresh();
+  }
+  updateView(snap=false) {
+    const {player}=this.s, v=this.view;
+    const x=clamp(player.x-v.width*.37,0,48*32-v.width+45);
+    const y=clamp(player.y-v.height*.48,0,36*32-v.height+55);
+    const blend=snap||this.s.settings.reduced?1:.13;
+    v.x+=(x-v.x)*blend;v.y+=(y-v.y)*blend;
+  }
+  animate(time) {
+    requestAnimationFrame(next=>this.animate(next));
+    const delta=this.lastFrame?Math.min(50,time-this.lastFrame):0;
+    this.lastFrame=time;
+    if (this.upright || document.hidden) return;
+    if (!this.s.wake && !this.dialog.open) {
+      const result=tick(this.s,delta);
+      if (result) {
+        this.cast=null;this.resetInput();this.accept(result);
+      } else {
+        this.moving=false;
+        if (this.cast) {
+          if (this.s.time>=MIDNIGHT || this.s.age>this.cast.end) {
+            this.cast=null;
+            if (this.s.time<MIDNIGHT) this.notify('Try another cast.');
+          } else if (!this.cast.splash&&this.s.age>=this.cast.bite) {
+            this.cast.splash=true;this.sound.play('splash',this.s.settings);
+          }
+        }
+        if (!this.cast && this.s.time<MIDNIGHT) this.move(delta);
+        this.updateView();
+        this.stepFocus();
+      }
+    }
+    if (time-this.lastSave>3000 && !this.s.wake && !this.dialog.open) {
+      this.lastSave=time;
+      this.save();
+    }
+    this.renderer.drawIsland(this,time);
+    this.refresh();
+  }
+  move(delta) {
+    let [dx,dy]=this.input;
+    for (const key of this.keys) {
+      dx+=movement[key][0];dy+=movement[key][1];
+    }
+    const p=this.s.player;
+    if (!dx && !dy && this.target) {
+      const distance=Math.hypot(this.target.x-p.x,this.target.y-p.y);
+      if (distance<5) this.target=null;
+      else {
+        dx=(this.target.x-p.x)/distance;
+        dy=(this.target.y-p.y)/distance;
+      }
+    }
+    if (!dx&&!dy) return;
+    const before={x:p.x,y:p.y}, factor=delta*.112/Math.max(1,Math.hypot(dx,dy));
+    const x=p.x+dx*factor,y=p.y+dy*factor;
+    if (walkable(x,p.y,this.s.flags)) p.x=x;
+    if (walkable(p.x,y,this.s.flags)) p.y=y;
+    p.facing=heading(dx,dy,p.facing);
+    this.moving=p.x!==before.x||p.y!==before.y;
+    if (!this.moving) this.target=null;
+    else {
+      this.distance=advanceWalkDistance(this.distance,before,p);
+      this.sound.sync(this.s.settings,this.area());
+    }
+  }
+  stepFocus() {
+    const {player,flags}=this.s;
+    const previous=this.focus;
+    const targets=markers.filter(m=>canInteract(player,m,flags)).sort((a,b)=>
+      Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y));
+    const distance=m=>Math.hypot(m.x-player.x,m.y-player.y);
+    this.focus=previous && targets.includes(previous) && distance(previous)-distance(targets[0])<8?previous:targets[0];
+  }
+  preferredCrop(m) {
+    return this.manualSeed && this.s.bag[this.s.seed+'Seed']?this.s.seed:m.crop??this.s.seed;
+  }
+  label(m) {
+    const s=this.s;
+    switch (m.type) {
+      case 'home': return s.time>=BEDTIME||!s.energy?'Sleep':'Cabin';
+      case 'plot': return {empty:'Sow '+crops[this.preferredCrop(m)].name,dry:'Water',growing:'Growing',ready:'Harvest'}[phase(s,m.id)];
+      case 'fish': return s.buckets[m.id]?'Collect catch':'Cast';
+      case 'shop': return 'Trade with Mira';
+      case 'clear': return 'Clear · '+m.cost+' coins';
+      case 'berry': return 'Pick berries';
+      default: return m.name;
+    }
+  }
+  guidance() {
+    if (this.cast || this.s.time>=BEDTIME || this.s.age>=4*60_000) return '';
+    if (!this.s.watered) return this.focus?.type==='plot'?'Sow a seed and give it water.':'The garden is just past the cabin.';
+    if (!this.s.catches['cove-fish']&&!this.s.catches['pond-fish']) return 'While your seeds grow, try fishing down at the beach.';
+    return '';
+  }
+  refresh() {
+    const {s,focus}=this;
+    this.hud.hidden=s.wake;
+    this.wake.hidden=!s.wake;
+    if (s.wake) { this.moving=false;return; }
+    const hour=(8+Math.floor(s.time/HOUR))%24;
+    const coast=regions[regionAt(s.player.x,s.player.y)]?.name??regions[0].name;
+    const status=String(hour).padStart(2,'0')+':00  '+(hour>=18||hour<5?'☾':'☀');
+    const key=status+'|'+Math.ceil(s.energy/25);
+    if (this.statusKey!==key) {
+      this.statusKey=key;
+      const meter=el('span',{class:'island-energy','aria-label':'Energy '+Math.ceil(s.energy)+'%'});
+      for (let i=0;i<4;i++) meter.append(el('i',{class:i<Math.ceil(s.energy/25)?'full':''}));
+      this.status.replaceChildren(el('time',{},status),meter);
+    }
+    if (this.coinCount!==s.coins) { this.coinCount=s.coins;byId('coins').textContent=s.coins; }
+    if (this.coast!==coast) { this.coast=coast;byId('location').textContent=coast; }
+    const hint=this.guidance();
+    this.hint.hidden=!hint;
+    if (this.hint.textContent!==hint) this.hint.textContent=hint;
+    const label=s.time>=MIDNIGHT?'Return to bed':this.cast?s.age<this.cast.bite?'Watch the bobber':'Reel!':
+      focus?this.label(focus):s.time>=BEDTIME||!s.energy?'Return to bed':'Explore';
+    if (this.action.textContent!==label) this.action.textContent=label;
+    this.action.disabled=label==='Explore'||label==='Growing'||this.dialog.open;
+    this.tray.querySelectorAll('button').forEach(b=>{
+      const active=this.cast?'rod':focus?.type==='clear'?'shears':focus?.type==='fish'?'rod':focus?.type==='plot'?
+        phase(s,focus.id)==='dry'?'can':'seed':this.activeTool;
+      const pressed=String(b.dataset.tool===active);
+      if (b.getAttribute('aria-pressed')!==pressed) b.setAttribute('aria-pressed',pressed);
+    });
+  }
+  act(target=this.focus) {
+    if (this.s.wake || this.upright || this.dialog.open) return;
+    this.sound.unlock(this.s.settings,this.area());
+    this.target=null;
+    if (this.s.time>=MIDNIGHT || !target && (this.s.time>=BEDTIME || !this.s.energy)) {
+      this.cast=null;this.resetInput();this.accept(sleep(this.s));return;
+    }
+    if (this.cast) {
+      const result=reel(this.s,this.cast);
+      if (result.ok || this.s.age>=this.cast.bite) this.cast=null;
+      this.accept(result,target);
+      return;
+    }
+    if (!target || !canInteract(this.s.player,target,this.s.flags)) return;
+    if (target.type==='shop') return this.show('shop');
+    if (target.type==='clear') return this.show('clear',target);
+    if (target.type==='fish'&&this.s.buckets[target.id]) return this.show('catch',target);
+    if (target.type==='fish') {
+      this.cast=castAt(this.s,target.id);
+      this.resetInput();
+      if (this.cast) {
+        const [x,y]=target.float.map(n=>(n+.5)*32);
+        this.s.player.facing=heading(x-this.s.player.x,y-this.s.player.y,this.s.player.facing);
+        this.effect={effect:'cast',until:this.s.age+650};
+      }
+      if (!this.cast) this.notify('Eat something to get your energy back.');
+      return;
+    }
+    if (target.type==='plot'&&phase(this.s,target.id)==='empty'&&!this.s.bag[this.preferredCrop(target)+'Seed']) return this.show('bag');
+    this.accept(interact(this.s,target.id,target.type==='plot'?this.preferredCrop(target):undefined),target);
+  }
+  notify(message) {
+    if (!message) return;
+    const target=this.dialog.open?this.dialogMessage:byId('announcements');
+    if (!target) return;
+    target.hidden=false;
+    target.replaceChildren(el('p',{class:'toast'},message));
+    clearTimeout(this.toastTimer);
+    this.toastTimer=setTimeout(()=>target.replaceChildren(),2600);
+  }
+  accept(result,target) {
+    if (result.ok) {
+      if (target) {
+        const {player}=this.s;
+        const dx=target.x-player.x,dy=target.y-player.y;
+        if (Math.hypot(dx,dy)>8) player.facing=heading(dx,dy,player.facing);
+      }
+      this.effect={effect:target?.type==='clear'?'clear':result.effect,target,until:this.s.age+650};
+      this.sound.play(result.effect,this.s.settings);
+      this.save();
+    }
+    this.notify(result.message);
+    this.refresh();
+  }
+  save() {
+    try { localStorage.setItem(SAVE,JSON.stringify(this.s)); }
+    catch {
+      if (!this.saveError) { this.saveError=true;this.notify('This browser could not save your island.'); }
+    }
+  }
+  renderTools() {
+    this.tray.replaceChildren(...this.s.tools.map(tool=>{
+      const node=button('',()=>this.selectTool(tool));
+      node.dataset.tool=tool;
+      node.setAttribute('aria-label',tools[tool]);node.title=tools[tool];
+      node.append(icon(tool));
+      return node;
+    }));
+  }
+  selectTool(tool) {
+    this.activeTool=tool;
+    if (tool==='seed') this.show('bag');
+    else if (tool==='rod'&&(this.cast||this.focus?.type==='fish') ||
+      tool==='can'&&this.focus?.type==='plot'&&phase(this.s,this.focus.id)==='dry' ||
+      tool==='shears'&&this.focus?.type==='clear') this.act();
+    this.refresh();
+  }
+  show(menu,target) {
+    if (this.upright) return;
+    this.resetInput();
+    this.cast=null;
+    this.menu={menu,target};
+    if (!this.dialog.open) this.dialog.showModal();
+    this.renderMenu();
+  }
+  renderMenu() {
+    const {menu,target}=this.menu;
+    const title={bag:'Bag',shop:'Mira’s shop',clear:target?.name,catch:'Fishing bucket',settings:'Settings',playtest:'Island playtest'}[menu];
+    byId('sheet-title').textContent=title;
+    this.body.replaceChildren();
+    if (menu==='bag') this.bag();
+    if (menu==='shop') this.shop();
+    if (menu==='clear') this.body.append(el('p',{},'Clear the brambles for '+target.cost+' coins.'),
+      button('Clear',()=>{
+        const result=interact(this.s,target.id);
+        if (result.ok) this.dialog.close();
+        this.accept(result,target);
+      },'primary'));
+    if (menu==='catch') {
+      const id=this.s.buckets[target.id], choice=el('div',{class:'actions'});
+      choice.append(icon(id),el('span',{},goods[id].name));
+      for (const [label,commit] of [['Collect',interact],['Release',releaseCatch]]) {
+        choice.append(button(label,()=>{
+          const result=commit(this.s,target.id);
+          if (result.ok) this.dialog.close();
+          this.accept(result,target);
+        },label==='Collect'?'primary':''));
+      }
+      this.body.append(choice);
+    }
+    if (menu==='settings') this.settings();
+    if (menu==='playtest') this.playtest();
+    this.body.append(this.dialogMessage=el('div',{role:'status'}));
+  }
+  tile(id,n,action) {
+    const tile=button('',action,'island-slot');
+    tile.setAttribute('aria-label',goods[id].name+', '+n);
+    tile.title=goods[id].name;
+    tile.append(icon(id),el('b',{},n));
+    return tile;
+  }
+  bag() {
+    const grid=el('div',{class:'island-slots'}), detail=el('p',{class:'island-bag-detail'},'Tap a seed to plant it or food to eat it.');
+    for (const [id,n] of Object.entries(this.s.bag)) {
+      grid.append(this.tile(id,n,()=>{
+        if (id.endsWith('Seed')) {
+          this.s.seed=id.slice(0,-4);this.manualSeed=true;this.dialog.close();this.save();this.notify(goods[id].name+' selected.');
+        } else if (goods[id].energy) {
+          this.dialog.close();this.accept(eat(this.s,id));
+        } else detail.textContent=goods[id].name+' · '+goods[id].price+' coins at Mira’s shop';
+      }));
+    }
+    for (let i=grid.children.length;i<12;i++) grid.append(el('div',{class:'island-slot vacant','aria-hidden':'true'}));
+    const row=el('div',{class:'island-bag-tools'}), controls=el('div',{class:'island-bag-footer'});
+    let pending=null;
+    this.s.tools.forEach((tool,i)=>{
+      const slot=button('',()=>{
+        if (pending===null) {
+          pending=i;slot.classList.add('selected');detail.textContent='Tap another tool slot to swap.';
+        } else {
+          [this.s.tools[pending],this.s.tools[i]]=[this.s.tools[i],this.s.tools[pending]];
+          this.renderTools();this.save();this.renderMenu();
+        }
+      });
+      slot.setAttribute('aria-label',tools[tool]);slot.append(icon(tool));row.append(slot);
+    });
+    controls.append(row,button('⚙',()=>this.show('settings'),'island-settings'));
+    controls.lastElementChild.setAttribute('aria-label','Settings');
+    this.body.append(grid,detail,controls);
+  }
+  shop() {
+    const s=this.s, tradeAction=(type,id,count)=>{
+      const result=trade(s,type,id,count);
+      if (result.ok) this.renderMenu();
+      this.accept(result);
+    };
+    const open=Object.entries(s.bag).filter(([id])=>goods[id].price);
+    const status=el('p',{},s.coins+' coins'), sell=el('div',{class:'island-shop-row'}), buy=el('div',{class:'island-shop-row'});
+    const actions=el('div',{class:'actions'});
+    for (const [id,n] of open) sell.append(this.tile(id,n,()=>{
+      actions.replaceChildren(el('span',{},goods[id].name+' · '+goods[id].price+' coins'),
+        button('Sell 1',()=>tradeAction('sell',id,1),'primary'));
+      if (n>1) actions.append(button('Sell all',()=>tradeAction('sell',id,n)));
+    }));
+    this.body.append(status);
+    if (open.length) this.body.append(el('h3',{},'Sell'),sell,actions);
+    const goodsToBuy=['bread',...Object.keys(crops).filter(id=>cropRegion[id]<=openRegion(s.flags)).map(id=>id+'Seed')];
+    for (const id of goodsToBuy) {
+      const tile=button(goods[id].cost+' coins',()=>tradeAction('buy',id),'island-shop-buy');
+      tile.title=goods[id].name;
+      tile.setAttribute('aria-label','Buy '+goods[id].name+' for '+goods[id].cost+' coins');
+      tile.prepend(icon(id));
+      buy.append(tile);
+    }
+    this.body.append(el('h3',{},'Buy'),buy);
+    if (s.energy<=15&&!s.bag.berry&&!s.bag.bread&&s.breadDay!==s.day) this.body.append(button('Free bread',()=>tradeAction('bread')));
+  }
+  settings() {
+    for (const [id,title] of [['music','Music'],['effects','Sound effects'],['assist','Easier fishing'],['reduced','Reduced motion']]) {
+      const label=el('label',{class:'field'},title);
+      const range=id==='music'||id==='effects';
+      const input=el('input',range?{type:'range',min:'0',max:'1',step:'.05',value:this.s.settings[id]}:{type:'checkbox'});
+      if (!range) input.checked=this.s.settings[id];
+      input.oninput=()=>{
+        this.sound.unlock(this.s.settings,this.area());
+        this.s.settings[id]=range?Number(input.value):input.checked;
+        this.sound.sync(this.s.settings,this.area());
+        this.save();
+      };
+      label.append(input);this.body.append(label);
+    }
+    this.body.append(el('p',{},'Drag on the left to move. Tap the gold button when you reach something.'),
+      button('Back to bag',()=>this.show('bag')));
+  }
+  playtest() {
+    const update=callback=>()=>{callback();this.dialog.close();this.updateView(true);this.stepFocus();this.save();this.refresh();};
+    const jumps=el('div',{class:'actions'});
+    for (const id of ['wheat-bed','carrot-bed','cove-fish','pond-fish','mira-shop','first-brush','fern-path','river-path',
+      'shell-path','shell-fish']) {
+      const m=markerById[id];
+      if (!available(m,this.s.flags)) continue;
+      jumps.append(button(m.name,update(()=>{
+        this.s.player={x:m.x,y:m.y,facing:'south'};
+        this.s.wake=false;
+      })));
+    }
+    this.body.append(el('h3',{},'Jump to'),jumps,el('h3',{},'Change the island'),
+      button('Add 100 coins',update(()=>this.s.coins+=100)),
+      button('Restore energy',update(()=>this.s.energy=100)),
+      button('Ripen watered crops',update(()=>{
+        for (const bed of Object.values(this.s.beds)) if (bed.ready!==null) {
+          bed.start=Math.min(bed.start,this.s.age-1);bed.ready=this.s.age;
+        }
+      })),
+      button('Jump to 23:45',update(()=>{this.s.time=MIDNIGHT-HOUR/4;this.s.wake=false;})),
+      button('Open all paths',update(()=>Object.assign(this.s.flags,{'first-brush':true,'fern-path':true,'river-path':true,'shell-path':true}))),
+      button('Restart island',()=>{
+        this.body.replaceChildren(el('p',{},'Start over with an empty island save?'),
+          button('Restart',update(()=>{this.s=newIsland();this.renderTools();}),'danger'),
+          button('Cancel',()=>this.renderMenu()));
+      }));
+  }
+}
