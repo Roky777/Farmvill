@@ -1,15 +1,15 @@
-import {Renderer} from './render.js?v=127b04d7071c';
-import {noise} from './scenery.js?v=127b04d7071c';
-import {strideLength} from './avatar-motion.js?v=127b04d7071c';
-import {TILE} from './content.js?v=127b04d7071c';
-import {buildings, markers, signs, regionAt, available, openRegion} from './island-map.js?v=127b04d7071c';
-import {IslandTerrain, paint, oval} from './island-terrain.js?v=127b04d7071c';
-import {goods,phase,HOUR} from './island-state.js?v=127b04d7071c';
+import {Renderer} from './render.js?v=bbff8b4067c6';
+import {noise} from './scenery.js?v=bbff8b4067c6';
+import {strideLength} from './avatar-motion.js?v=bbff8b4067c6';
+import {TILE} from './content.js?v=bbff8b4067c6';
+import {buildings, markers, signs, regionAt, available, openRegion} from './island-map.js?v=bbff8b4067c6';
+import {IslandTerrain, paint, oval} from './island-terrain.js?v=bbff8b4067c6';
+import {goods,phase,HOUR} from './island-state.js?v=bbff8b4067c6';
 
 export const islandArt=('island-cabin island-grass-texture island-trail-texture island-sand-texture island-walk-diagonal island-farm-action house shop mira south north east west willow-walk0 wheat carrot strawberry pumpkin '+
   'wheat0 wheat1 wheat2 carrot0 carrot1 carrot2 strawberry0 strawberry1 strawberry2 pumpkin0 pumpkin1 pumpkin2 '+
   'soil wet seed can bag board berry bread bramble dreamOak dreamWillow dreamCherry alder peachTree hydrangea '+
-  'dreamGrass dreamGrassAlt clover poppies lupines buttercups mintFescue freshFern mossRock creekPebbles bridge reed '+
+  'dreamGrass dreamGrassAlt clover poppies lupines buttercups mintFescue freshFern mossRock creekPebbles bridge reed fence '+
   'shrub bird bee wood sunnyfish stripefin pebblefish wheatSeed carrotSeed strawberrySeed pumpkinSeed shorecrab rod shears').split(' ');
 const look={hair:0,skin:1,shirt:0};
 const scale=point=>point.map(n=>n*TILE);
@@ -73,6 +73,10 @@ export class IslandRenderer extends Renderer {
           this.label(label,x,y-45,{size:15,background:'#41634b'});
         }
       }});
+    }
+    for (const [tx,ty] of [[110,231.7],[111.5,231.35],[113,231.4],[114.5,231.7],[116,232.05]]) {
+      const [x,y]=scale([tx,ty]);
+      if (visible(x,y)) queue.push({y,draw:()=>this.sprite('fence',x,y,50,30)});
     }
     for (const m of markers) if (available(m,s.flags)&&visible(m.x,m.y)) {
       const {x,y}=m;

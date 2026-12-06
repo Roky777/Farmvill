@@ -1,11 +1,11 @@
-import {Art,artURL} from './art.js?v=127b04d7071c';
-import {Sound} from './audio.js?v=127b04d7071c';
-import {clamp,joystick,worldPoint} from './engine.js?v=127b04d7071c';
-import {advanceWalkDistance} from './avatar-motion.js?v=127b04d7071c';
-import {IslandRenderer,islandArt} from './island-render.js?v=127b04d7071c';
-import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=127b04d7071c';
+import {Art,artURL} from './art.js?v=bbff8b4067c6';
+import {Sound} from './audio.js?v=bbff8b4067c6';
+import {clamp,joystick,worldPoint} from './engine.js?v=bbff8b4067c6';
+import {advanceWalkDistance} from './avatar-motion.js?v=bbff8b4067c6';
+import {IslandRenderer,islandArt} from './island-render.js?v=bbff8b4067c6';
+import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=bbff8b4067c6';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,newIsland,readIsland,castAt,reel,interact,
-  trade,eat,sleep,tick,releaseCatch} from './island-state.js?v=127b04d7071c';
+  trade,eat,sleep,tick,releaseCatch} from './island-state.js?v=bbff8b4067c6';
 
 const byId=id=>document.getElementById(id);
 function heading(dx,dy,previous) {

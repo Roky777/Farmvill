@@ -1,4 +1,4 @@
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=127b04d7071c';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=bbff8b4067c6';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
