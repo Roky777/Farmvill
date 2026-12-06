@@ -69,3 +69,17 @@ The expanded map uses three PNG materials in the cached terrain sections. The bu
 | `island-tool-actions.png` | Match the reference farmer in profile, forward three-quarter and back three-quarter views. Draw separate planted poses holding the watering can, preparing a fishing cast, reeling and cutting with shears. Keep the PNG background transparent and the feet aligned. |
 
 The sheet was generated with the built-in image tool, then cropped and registered to the farmer's feet. The game mirrors each row to cover six headings. The seed basket uses the existing Sproutville crate and seed packet PNGs.
+
+## Cove scenery and animation pass
+
+The following transparent PNGs were generated with the built-in image tool and packed for the game.
+
+| Asset | Generation prompt summary |
+| --- | --- |
+| `island-jetty.png`, `island-reeds.png`, `island-lilies.png`, `island-driftwood.png`, `island-signpost.png`, `island-market-display.png` | Original three-quarter-view scenery for a coastal farm, with cedar boards, mossy reeds, peach lilies, shells, a blank wooden sign and a low produce table. Separate each sprite on alpha. |
+| `island-sandfish.png`, `island-minnow.png`, `island-goldfish.png`, `island-tidefish.png`, `island-shore-crab.png`, `island-sea-bean.png`, `island-sea-bean-seed.png`, `island-seed-basket.png` | Hand-inked inventory shapes that stay readable at small sizes. Give each fish a distinct body shape and color. Include sea beans, their illustrated seed packet and a wheat-and-carrot basket. |
+| `island-hand-actions.png` | Four poses for sowing, holding a carrot, eating a berry and raising a coin. Use side, front three-quarter and back three-quarter views of the established farmer. |
+| `island-wheat-harvest.png` | Four frames of reaching, pulling, standing and lifting golden wheat. Match the existing farmer in three right-facing views for in-game mirroring. |
+| `island-cabin-wake.png` | Four morning frames of the farmer stretching and waking before stepping outside. Match the farmer's proportions, straw hat, overalls and feet alignment. |
+
+`island-first-light.mp3` is an original synthesized plucked score for the island. `island-shore.mp3` is a separate soft surf and water loop. The shoreline crossfades between them while inland areas add the existing nature layer.

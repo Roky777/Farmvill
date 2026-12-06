@@ -5,7 +5,7 @@ const audioURL=(path,relative=base)=>{
   return url;
 };
 const files={plant:'seed',water:'water',harvest:'harvest',coin:'coins',feed:'animal-chicken',collect:'soft-impact',
-  quest:'chime',splash:'water',reel:'chime',step:'step-a',confirm:'wood',back:'soft-impact'};
+  quest:'chime',splash:'water',reel:'chime',step:'step-a',confirm:'wood',back:'soft-impact',eat:'soft-impact'};
 export class Sound {
   constructor({layered=false}={}) {
     this.layered=layered;
@@ -17,7 +17,10 @@ export class Sound {
   }
   initialize() {
     if (this.music.length) return;
-    for (const file of [audioURL('farm-theme.mp3'),audioURL('../../assets/willow/nature.mp3',import.meta.url)]) {
+    const local=name=>audioURL('../../assets/willow/'+name+'.mp3',import.meta.url);
+    const tracks=this.layered?[local('island-first-light'),local('nature'),local('island-shore')]:
+      [audioURL('farm-theme.mp3'),local('nature')];
+    for (const file of tracks) {
       const audio=new Audio(file);
       audio.loop=true;
       audio.preload='none';
@@ -40,19 +43,19 @@ export class Sound {
   sync(settings,map,force=false) {
     if (!this.started || !settings) return;
     if (this.muted) settings={...settings,music:0};
-    const next=map==='farm'||map==='village'?0:map?1:-1;
+    const next=this.layered&&map==='shore'?2:map==='farm'||map==='village'?0:map?1:-1;
     if (!force && this.area===next && this.level===settings.music) return;
     this.area=next;
     this.level=settings.music;
     const token=++this.fadeToken, from=this.music.map(audio=>audio.volume), started=performance.now();
-    const levels=this.music.map((_,i)=>i===next?settings.music*.55:
-      this.layered&&next===0&&i===1?settings.music*.13:0);
+    const mix=this.layered?[[.79,.14,0],[.32,.52,0],[.41,0,.72]][next]:null;
+    const levels=this.music.map((_,i)=>settings.music*(mix?mix[i]:i===next?.55:0));
     this.music.forEach((audio,i)=>{
       if (levels[i]&&audio.paused) audio.play().catch(()=>{});
     });
     const fade=now=>{
       if (token!==this.fadeToken) return;
-      const t=Math.max(0,Math.min(1,(now-started)/360));
+      const t=Math.max(0,Math.min(1,(now-started)/(this.layered?1350:360)));
       this.music.forEach((audio,i)=>{
         const level=levels[i];
         audio.volume=from[i]+(level-from[i])*t;

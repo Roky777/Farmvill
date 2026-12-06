@@ -1,7 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {markers,markerById,start,walkable,available,openRegion,regionAt,contains,outline,isWater,trails,WALK_SPEED} from '../src/willow/island-map.js';
+import {statSync} from 'node:fs';
+import {artFile} from '../src/willow/art.js';
+import {islandArt} from '../src/willow/island-render.js';
+import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,trails,WALK_SPEED} from '../src/willow/island-map.js';
 import {SAVE,HOUR,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat} from '../src/willow/island-state.js';
+
+import {walkTo} from '../src/willow/island-walk.js';
 
 const island=()=>({...newIsland(),wake:false});
 const at=(s,id)=>Object.assign(s.player,{x:markerById[id].x,y:markerById[id].y});
@@ -178,4 +183,35 @@ test('loading an earlier island save relocates the farmer and preserves progress
   assert.deepEqual(loaded.bag,old.bag);
   assert.deepEqual(loaded.flags,old.flags);
   assert.equal(loaded.coins,19);
+});
+
+test('tap navigation goes around the cabin and never sends the farmer into the pond',()=>{
+  const garden=markerById['wheat-bed'], flags={};
+  const route=walkTo(start,garden,flags);
+  assert.ok(route.length>=2);
+  assert.equal(route.at(-1),garden);
+  let previous=start;
+  for (const point of route) {
+    const segments=Math.ceil(Math.hypot(point.x-previous.x,point.y-previous.y)/5);
+    for (let i=1;i<=segments;i++) {
+      assert.ok(walkable(previous.x+(point.x-previous.x)*i/segments,
+        previous.y+(point.y-previous.y)*i/segments,flags));
+    }
+    previous=point;
+  }
+  assert.deepEqual(walkTo(start,{x:120*32,y:266*32},flags),[]);
+  assert.deepEqual(walkTo(start,markerById['river-fish'],flags),[]);
+});
+
+test('the jetty is walkable and offers fishing from its end',()=>{
+  const player={x:119.5*32,y:259.75*32};
+  assert.ok(walkable(player.x,player.y,{}));
+  assert.ok(canInteract(player,markerById['pond-fish'],{}));
+  assert.ok(!walkable(player.x,player.y+30,{}));
+});
+
+test('the first scene has every required PNG and stays within its 5 MB image budget',()=>{
+  const folder=new URL('../assets/willow/',import.meta.url);
+  const bytes=islandArt.reduce((size,id)=>size+statSync(new URL(artFile(id)+'.png',folder)).size,0);
+  assert.ok(bytes<5_000_000,'Opening PNG bytes: '+bytes);
 });

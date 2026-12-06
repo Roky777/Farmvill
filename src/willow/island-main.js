@@ -1,11 +1,12 @@
-import {Art,artURL} from './art.js?v=86fe5c1e4001';
-import {Sound} from './audio.js?v=86fe5c1e4001';
-import {clamp,joystick,worldPoint} from './engine.js?v=86fe5c1e4001';
-import {advanceWalkDistance} from './avatar-motion.js?v=86fe5c1e4001';
-import {IslandRenderer,islandArt} from './island-render.js?v=86fe5c1e4001';
-import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=86fe5c1e4001';
+import {Art,artURL} from './art.js?v=5789130d45d5';
+import {Sound} from './audio.js?v=5789130d45d5';
+import {clamp,joystick,worldPoint} from './engine.js?v=5789130d45d5';
+import {advanceWalkDistance} from './avatar-motion.js?v=5789130d45d5';
+import {IslandRenderer,islandArt} from './island-render.js?v=5789130d45d5';
+import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=5789130d45d5';
+import {walkTo} from './island-walk.js?v=5789130d45d5';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,newIsland,readIsland,castAt,reel,interact,
-  trade,eat,sleep,tick,releaseCatch,firstSaleFish} from './island-state.js?v=86fe5c1e4001';
+  trade,eat,sleep,tick,releaseCatch,firstSaleFish} from './island-state.js?v=5789130d45d5';
 
 const byId=id=>document.getElementById(id);
 function heading(dx,dy,previous) {
@@ -49,6 +50,7 @@ export class IslandGame {
     this.s=readIsland(localStorage);
     this.keys=new Set();
     this.input=[0,0];
+    this.route=[];
     this.distance=0;
     this.stepDistance=0;
     this.lastSave=0;
@@ -120,7 +122,7 @@ export class IslandGame {
         event.preventDefault();
         if (event.repeat && !this.keys.has(key)) return;
         this.keys.add(key);
-        this.target=null;
+        this.route=[];
         this.cast=null;
       } else if (!event.repeat && key==='i') {
         event.preventDefault();this.show('bag');
@@ -142,7 +144,11 @@ export class IslandGame {
       });
     }
   }
-  area() { return regionAt(this.s.player.x,this.s.player.y)===0?'farm':'island'; }
+  area() {
+    const {x,y}=this.s.player;
+    if (isSand(x/32,y/32)) return 'shore';
+    return regionAt(x,y)===0?'farm':'island';
+  }
   resize() {
     this.resetInput();
     this.upright=innerHeight>innerWidth;
@@ -157,7 +163,7 @@ export class IslandGame {
   }
   resetInput() {
     this.keys.clear();
-    this.target=null;
+    this.route=[];
     this.releaseStick();
   }
   releaseStick() {
@@ -173,7 +179,7 @@ export class IslandGame {
       this.tapWorld(e);
       return;
     }
-    this.target=null;
+    this.route=[];
     this.pointer={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
     this.canvas.setPointerCapture(e.pointerId);
     this.pointerMove(e);
@@ -201,19 +207,33 @@ export class IslandGame {
     const nearby=markers.filter(m=>(m.type!=='seeds'||!this.s.seedsGiven)&&canInteract(this.s.player,m,this.s.flags)&&Math.hypot(x-m.x,y-m.y)<29)
       .sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y));
     if (nearby.length && !this.cast) this.act(nearby[0]);
-    else if (walkable(x,y,this.s.flags)) { this.cast=null;this.target={x,y}; }
+    else {
+      const route=walkTo(this.s.player,{x,y},this.s.flags);
+      if (route.length) { this.cast=null;this.route=route; }
+    }
   }
   wakeUp() {
     if (!this.s.wake || this.upright) return;
     if (!this.insideReady) {
       this.insideReady=true;
+      this.cabinStarted=performance.now();
       this.wake.textContent='Go outside';
       this.sound.unlock(this.s.settings,this.area());
       this.sound.play('quest',this.s.settings);
       this.frame.classList.add('cabin-door-ready');
       return;
     }
+    if (!this.s.settings.reduced) {
+      this.cabinExit=performance.now();
+      this.wake.disabled=true;
+      return;
+    }
+    this.leaveCabin();
+  }
+  leaveCabin() {
     this.insideReady=false;
+    this.cabinExit=null;
+    this.wake.disabled=false;
     this.wake.textContent='Wake up';
     this.frame.classList.remove('cabin-door-ready');
     this.s.wake=false;
@@ -246,6 +266,7 @@ export class IslandGame {
     const delta=this.lastFrame?Math.min(50,time-this.lastFrame):0;
     this.lastFrame=time;
     if (this.upright || document.hidden) return;
+    if (this.cabinExit && time-this.cabinExit>=680) this.leaveCabin();
     if (!this.s.wake && !this.dialog.open) {
       const result=tick(this.s,delta);
       if (result) {
@@ -260,7 +281,7 @@ export class IslandGame {
             this.cast.splash=true;this.sound.play('splash',this.s.settings);
           }
         }
-        if (!this.cast && this.s.time<MIDNIGHT) this.move(delta);
+        if (!this.cast) this.move(delta);
         this.updateView(false,delta);
         this.stepFocus();
       }
@@ -278,22 +299,23 @@ export class IslandGame {
       dx+=movement[key][0];dy+=movement[key][1];
     }
     const p=this.s.player;
-    if (!dx && !dy && this.target) {
-      const distance=Math.hypot(this.target.x-p.x,this.target.y-p.y);
-      if (distance<5) this.target=null;
-      else {
-        dx=(this.target.x-p.x)/distance;
-        dy=(this.target.y-p.y)/distance;
+    let stepLimit=Infinity;
+    if (!dx && !dy) {
+      while (this.route.length&&Math.hypot(this.route[0].x-p.x,this.route[0].y-p.y)<2) this.route.shift();
+      if (this.route.length) {
+        const [point]=this.route;
+        const x=point.x-p.x,y=point.y-p.y,distance=Math.hypot(x,y);
+        dx=x/distance;dy=y/distance;stepLimit=distance;
       }
     }
     if (!dx&&!dy) return;
-    const before={x:p.x,y:p.y}, factor=delta*WALK_SPEED/1000/Math.max(1,Math.hypot(dx,dy));
+    const before={x:p.x,y:p.y}, factor=Math.min(stepLimit,delta*WALK_SPEED/1000/Math.max(1,Math.hypot(dx,dy)));
     const x=p.x+dx*factor,y=p.y+dy*factor;
     if (walkable(x,p.y,this.s.flags)) p.x=x;
     if (walkable(p.x,y,this.s.flags)) p.y=y;
     p.facing=heading(dx,dy,p.facing);
     this.moving=p.x!==before.x||p.y!==before.y;
-    if (!this.moving) this.target=null;
+    if (!this.moving) this.route=[];
     else {
       this.distance=advanceWalkDistance(this.distance,before,p);
       this.stepDistance+=Math.hypot(p.x-before.x,p.y-before.y);
@@ -367,11 +389,18 @@ export class IslandGame {
     }
     const label=s.time>=MIDNIGHT?'Return to bed':this.cast?s.age<this.cast.bite?'Watch the bobber':'Reel!':
       focus?this.label(focus):s.time>=BEDTIME||!s.energy?'Return to bed':'Explore';
-    if (this.action.textContent!==label) this.action.textContent=label;
+    const active=this.cast?'rod':focus?.type==='clear'?'shears':focus?.type==='fish'?'rod':
+      focus?.type==='plot'?phase(s,focus.id)==='dry'?'can':'seed':this.activeTool;
+    const picture=label==='Explore'||label==='Growing'?null:
+      this.cast?'rod':focus?.type==='seeds'?'island-seed-basket':focus?.type==='shop'?(firstSaleFish(s)||'bag'):
+      focus?.type==='berry'?'berry':focus?.type==='plot'||focus?.type==='clear'||focus?.type==='fish'?active:null;
+    const actionKey=label+':'+picture;
+    if (this.actionKey!==actionKey) {
+      this.actionKey=actionKey;
+      this.action.replaceChildren(...(picture?[icon(picture)]:[]),document.createTextNode(label));
+    }
     this.action.disabled=label==='Explore'||label==='Growing'||this.dialog.open;
     this.tray.querySelectorAll('button').forEach(b=>{
-      const active=this.cast?'rod':focus?.type==='clear'?'shears':focus?.type==='fish'?'rod':focus?.type==='plot'?
-        phase(s,focus.id)==='dry'?'can':'seed':this.activeTool;
       const pressed=String(b.dataset.tool===active);
       if (b.getAttribute('aria-pressed')!==pressed) b.setAttribute('aria-pressed',pressed);
     });
@@ -379,7 +408,7 @@ export class IslandGame {
   act(target=this.focus) {
     if (this.s.wake || this.upright || this.dialog.open) return;
     this.sound.unlock(this.s.settings,this.area());
-    this.target=null;
+    this.route=[];
     if (this.s.time>=MIDNIGHT || !target && (this.s.time>=BEDTIME || !this.s.energy)) {
       this.cast=null;this.resetInput();this.accept(sleep(this.s));return;
     }
@@ -427,7 +456,7 @@ export class IslandGame {
         const dx=target.x-player.x,dy=target.y-player.y;
         if (Math.hypot(dx,dy)>8) player.facing=heading(dx,dy,player.facing);
       }
-      this.effect={effect:target?.type==='clear'?'clear':result.effect,target,item:result.item,until:this.s.age+650};
+      this.effect={effect:target?.type==='clear'?'clear':result.effect,target,item:result.item,crop:result.crop,until:this.s.age+650};
       this.sound.play(result.effect,this.s.settings);
       this.save();
     }

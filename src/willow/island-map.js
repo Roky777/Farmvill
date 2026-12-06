@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=86fe5c1e4001';
+import {center, TILE} from './content.js?v=5789130d45d5';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -28,6 +28,7 @@ export const waters = [
   {shape:[[442,303],[458,295],[477,297],[489,309],[481,326],[464,330],[446,324]], type:'pond'},
 ];
 export const crossing = [381,142,393,144];
+export const jetty = [118.72,257.8,120.3,260.03];
 export const sand = [
   [[0,0],[0,432],[290,432],[214,375],[186,368],[162,372],[147,363],[131,346],[119,349],[112,339],
     [85,337],[76,333],[69,311],[63,300],[61,294],[53,281],[40,271],[47,249],[36,229],[38,209],[26,197],
@@ -108,7 +109,7 @@ export const markers = [
   marker('strawberry-bed','plot',[230,116],'Strawberry bed',{crop:'strawberry'}),
   marker('fallen-log','discover',[112,306],'Fallen log',{message:'A tiny beetle peeks out.'}),
   marker('flower-clearing','discover',[151,218],'Wildflowers',{art:'lupines',message:'A bee hums among the wildflowers.'}),
-  marker('shore-lookout','discover',[141,342],'Driftwood lookout',{message:'You can hear the waves from here.'}),
+  marker('shore-lookout','discover',[141,342],'Driftwood lookout',{art:'island-driftwood',message:'You can hear the waves from here.'}),
   marker('river-path','clear',[295,114],'Willow River',{cost:48}),
   marker('river-fish','fish',[382,151],'Willow River',{float:[387,151],catches:['pebblefish','stripefin']}),
   marker('pumpkin-bed','plot',[463,153],'Pumpkin bed',{crop:'pumpkin'}),
@@ -136,13 +137,13 @@ export function openRegion(flags) {
   if (flags['river-path']) return 2;
   return flags['fern-path']?1:0;
 }
+const insideRect=(x,y,[a,b,c,d])=>x>=a&&x<=c&&y>=b&&y<=d;
 export function walkable(x,y,flags) {
   return [-6,6].every(dx=>[-5,5].every(dy=>{
     const tx=(x+dx)/TILE, ty=(y+dy)/TILE;
     const region=regionAt(x+dx,y+dy);
     if (region<0 || region>openRegion(flags) || !contains(tx,ty,outline)) return false;
-    const [a,b,c,d]=crossing;
-    if (isWater(tx,ty) && !(tx>=a && tx<=c && ty>=b && ty<=d)) return false;
+    if (isWater(tx,ty) && !insideRect(tx,ty,crossing) && !insideRect(tx,ty,jetty)) return false;
     return !buildings.some(({rect:[l,t,r,base]})=>tx>=l && tx<=r && ty>=t && ty<=base);
   }));
 }
@@ -151,6 +152,8 @@ export const available=(m,flags)=>regionAt(m.x,m.y)<=openRegion(flags) &&
 
 export function canInteract(player,m,flags) {
   const dx=m.x-player.x, dy=m.y-player.y;
-  return available(m,flags) && Math.hypot(dx,dy)<43 &&
+  if (!available(m,flags)) return false;
+  if (m.id==='pond-fish' && insideRect(player.x/TILE,player.y/TILE,jetty)) return true;
+  return Math.hypot(dx,dy)<43 &&
     [.25,.5,.75,1].every(t=>walkable(player.x+dx*t,player.y+dy*t,flags));
 }

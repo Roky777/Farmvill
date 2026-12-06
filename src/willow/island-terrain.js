@@ -1,7 +1,7 @@
-import {TILE} from './content.js?v=bbff8b4067c6';
-import {noise} from './scenery.js?v=bbff8b4067c6';
+import {TILE} from './content.js?v=5789130d45d5';
+import {noise} from './scenery.js?v=5789130d45d5';
 import {outline, regions, waters, crossing, sand, trails, buildings, markers, signs, yards, clearings,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=bbff8b4067c6';
+  contains, isSand, isWater, regionAt} from './island-map.js?v=5789130d45d5';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 160;

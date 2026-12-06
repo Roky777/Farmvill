@@ -1,4 +1,4 @@
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=86fe5c1e4001';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=5789130d45d5';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -8,23 +8,23 @@ export const crops={
   carrot:{name:'Carrot',cost:3,price:3,ms:45_000,first:28_000},
   strawberry:{name:'Strawberry',cost:5,price:5,ms:65_000},
   pumpkin:{name:'Pumpkin',cost:8,price:8,ms:90_000},
-  seaBean:{name:'Sea bean',cost:6,price:6,ms:70_000,art:'reed'},
+  seaBean:{name:'Sea bean',cost:6,price:6,ms:70_000,art:'island-sea-bean',seedArt:'island-sea-bean-seed'},
 };
 export const goods={
   sunnyfish:{name:'Sunnyfish',price:8},
-  sandfish:{name:'Sandfish',price:6,art:'pebblefish'},
-  minnow:{name:'Minnow',price:5,art:'pebblefish'},
-  goldfish:{name:'Goldfish',price:9,art:'sunnyfish'},
+  sandfish:{name:'Sandfish',price:6,art:'island-sandfish'},
+  minnow:{name:'Minnow',price:5,art:'island-minnow'},
+  goldfish:{name:'Goldfish',price:9,art:'island-goldfish'},
   pebblefish:{name:'Pebblefish',price:8},
   stripefin:{name:'Stripefin',price:12},
-  tidefish:{name:'Tidepool fish',price:11,art:'stripefin'},
-  shorecrab:{name:'Shore crab',price:13,art:'shorecrab'},
+  tidefish:{name:'Tidepool fish',price:11,art:'island-tidefish'},
+  shorecrab:{name:'Shore crab',price:13,art:'island-shore-crab'},
   berry:{name:'Wild berry',price:3,energy:20},
   bread:{name:'Bread',price:4,cost:5,energy:35},
 };
 for (const [id,crop] of Object.entries(crops)) {
   goods[id]={name:crop.name,price:crop.price,art:crop.art};
-  goods[id+'Seed']={name:crop.name+' seeds',cost:crop.cost,art:crop.art?'seed':id+'Seed'};
+  goods[id+'Seed']={name:crop.name+' seeds',cost:crop.cost,art:crop.seedArt??id+'Seed'};
 }
 export const firstSaleFish=s=>!s.sold && Object.keys(s.bag).find(id=>
   ['sunnyfish','sandfish','minnow','goldfish','pebblefish','stripefin','tidefish','shorecrab'].includes(id));
@@ -176,7 +176,7 @@ export function interact(s,id,crop) {
     change(s,bed.crop,2);
     delete s.beds[id];
     s.harvested=true;
-    return ok('+2 '+crops[bed.crop].name.toLowerCase(),'harvest');
+    return {...ok('+2 '+crops[bed.crop].name.toLowerCase(),'harvest'),crop:bed.crop};
   }
   if (m.type==='clear') {
     if (s.coins<m.cost) return no('You need '+(m.cost-s.coins)+' more coins.');
@@ -241,5 +241,5 @@ export function eat(s,id) {
   if (s.energy===100) return no('Your energy is already full.');
   change(s,id,-1);
   s.energy=Math.min(100,s.energy+goods[id].energy);
-  return ok('Energy restored.','collect');
+  return ok('Energy restored.','eat');
 }
