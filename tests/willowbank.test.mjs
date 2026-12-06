@@ -10,7 +10,7 @@ import {
 } from '../src/willow/game.js';
 import {BACKUP,PRIMARY,SCHEMA,createClock,decode,FarmStore} from '../src/willow/save.js';
 import {scenery,wind} from '../src/willow/scenery.js';
-import {coreImages,baseTerrain,paintedProps} from '../src/willow/art.js';
+import {coreImages,baseTerrain,artFile} from '../src/willow/art.js';
 
 const START=1_900_000_000_000;
 const farm=()=>createFarm();
@@ -385,7 +385,7 @@ test('14: painterly assets ship locally with first-play images below the 5 MB bu
   const webp=baseTerrain;
   let bytes=0;
   for (const [list,ext] of [[png,'png'],[webp,'webp']]) for (const id of list) {
-    const file=new URL((paintedProps[id]??id)+'.'+ext,dir);
+    const file=new URL(artFile(id)+'.'+ext,dir);
     assert.ok(existsSync(file),id);
     bytes+=statSync(file).size;
     if (ext==='png') assert.equal(readFileSync(file).subarray(1,4).toString(),'PNG');
@@ -396,7 +396,7 @@ test('14: painterly assets ship locally with first-play images below the 5 MB bu
   bytes+=startupFiles.reduce((sum,name)=>sum+statSync(new URL(name,import.meta.url)).size,0);
   assert.ok(bytes<4_850_000,'First-play payload plus room for remaining modules: '+bytes);
   for (const name of ['gardenSign','bridge','blossom','orchard','water','nature']) {
-    const suffix={orchard:'storybook-orchard.webp',water:'storybook-river.webp',nature:'nature.mp3'}[name]??(paintedProps[name]??name)+'.png';
+    const suffix={orchard:'sprout-orchard.webp',water:'sprout-river.webp',nature:'nature.mp3'}[name]??artFile(name)+'.png';
     assert.ok(existsSync(new URL(suffix,dir)));
   }
 });

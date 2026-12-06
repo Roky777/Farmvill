@@ -1,17 +1,17 @@
-import {TILE,HOME,center,crops,decor,items,recipes,species} from './content.js?v=e427bf6b5a42';
-import {maps,nodes,canReach,validPlacement} from './maps.js?v=e427bf6b5a42';
+import {TILE,HOME,center,crops,decor,items,recipes,species} from './content.js?v=1c22edcaf573';
+import {maps,nodes,canReach,validPlacement} from './maps.js?v=1c22edcaf573';
 import {
   availableQuests,canRing,count,cyclePhase,DEFAULT_SETTINGS,has,plotPhase,selectedGoal,startCast,validateContent,
-} from './game.js?v=e427bf6b5a42';
-import {FarmStore} from './save.js?v=e427bf6b5a42';
-import {Art} from './art.js?v=e427bf6b5a42';
-import {Renderer} from './render.js?v=e427bf6b5a42';
-import {Sound} from './audio.js?v=e427bf6b5a42';
-import {Camera,STEP,clamp,gateAt,joystick,movePlayer,resolveFocus,viewportFor,worldPoint} from './engine.js?v=e427bf6b5a42';
-import {Panels,button,el,itemIcon,remaining} from './panels.js?v=e427bf6b5a42';
-import {playtestPanel} from './playtest-panel.js?v=e427bf6b5a42';
-import {runPlaytest} from './playtest.js?v=e427bf6b5a42';
-import {advanceWalkDistance} from './avatar-motion.js?v=e427bf6b5a42';
+} from './game.js?v=1c22edcaf573';
+import {FarmStore} from './save.js?v=1c22edcaf573';
+import {Art} from './art.js?v=1c22edcaf573';
+import {Renderer} from './render.js?v=1c22edcaf573';
+import {Sound} from './audio.js?v=1c22edcaf573';
+import {Camera,STEP,clamp,gateAt,joystick,movePlayer,resolveFocus,worldPoint} from './engine.js?v=1c22edcaf573';
+import {Panels,button,el,itemIcon,remaining} from './panels.js?v=1c22edcaf573';
+import {playtestPanel} from './playtest-panel.js?v=1c22edcaf573';
+import {runPlaytest} from './playtest.js?v=1c22edcaf573';
+import {advanceWalkDistance} from './avatar-motion.js?v=1c22edcaf573';
 
 const byId=id=>document.getElementById(id);
 const movementKeys={
@@ -29,6 +29,7 @@ export class Willowbank {
     this.hud=byId('hud');
     this.canvas=byId('world');
     this.sheet=byId('sheet');
+    this.rotatePrompt=byId('rotate-prompt');
     this.sheetBody=byId('sheet-body');
     this.action=byId('action');
     this.stick=byId('joystick');
@@ -57,6 +58,7 @@ export class Willowbank {
     this.toasts=[];
     this.seenRecipeFinishes=new Map();
     this.lifecycle();
+    this.resize();
   }
 
   get state() { return this.store?.state; }
@@ -208,7 +210,7 @@ export class Willowbank {
       this.startedMoving=false;
       this.resize();
       this.renderer.prepareLook(this.state.look);
-      this.camera.update(this.player,true,mapId==='farm' && !this.portrait);
+      this.camera.update(this.player,true,mapId==='farm');
       this.renderer.draw(this,performance.now(),this.now());
       this.title.hidden=true;
       this.canvas.hidden=false;
@@ -261,17 +263,25 @@ export class Willowbank {
   }
 
   resize() {
-    const frame=byId('game-frame').getBoundingClientRect();
-    const portrait=frame.height>frame.width;
-    if (this.portrait!==portrait) {
-      this.portrait=portrait;
+    const upright=matchMedia('(orientation: portrait)').matches;
+    if (this.upright!==upright) {
+      this.upright=upright;
+      this.previousFrame=0;
+      this.accumulator=0;
       this.clearInput();
       this.cancelFishing();
+      if (upright) {
+        if (this.sheet.open) this.sheet.close();
+        this.rotatePrompt.showModal();
+      } else {
+        this.rotatePrompt.close();
+        if (this.modal && !this.sheet.open) this.sheet.showModal();
+      }
     }
-    const viewport=viewportFor(frame.width,frame.height);
-    this.camera.resize(viewport);
-    this.renderer.resize(viewport);
-    if (this.editor) this.refreshEditor();
+    if (!upright && this.playing) {
+      this.renderer.resize(this.camera);
+      if (this.editor) this.refreshEditor();
+    }
   }
 
   clearInput() {
@@ -300,6 +310,7 @@ export class Willowbank {
     };
     byId('skip-celebration').onclick=()=>this.endCelebration();
     byId('close-sheet').onclick=()=>this.close();
+    this.rotatePrompt.addEventListener('cancel',event=>event.preventDefault());
     this.sheet.addEventListener('cancel',e=>{e.preventDefault();this.close();});
     this.sheet.addEventListener('click',event=>{
       if (event.target!==this.sheet) return;
@@ -329,7 +340,7 @@ export class Willowbank {
     });
     if (window.parent!==window) window.parent.postMessage({source:'little-world-game',type:'layout',wide:true},location.origin);
     this.stick.addEventListener('pointerdown',event=>{
-      if (!this.playing || this.modal || this.editor || this.transitioning || this.cast || this.movePointer!=null) return;
+      if (!this.playing || this.upright || this.modal || this.editor || this.transitioning || this.cast || this.movePointer!=null) return;
       event.preventDefault();
       this.stick.classList.remove('key-input');
       this.movePointer=event.pointerId;
@@ -374,6 +385,10 @@ export class Willowbank {
 
   keydown(event) {
     const key=event.key.toLowerCase();
+    if (this.upright) {
+      if (movementKeys[key]) this.ignored.add(key);
+      return;
+    }
     if (key==='f2' && this.playtest) {
       event.preventDefault();
       if (!event.repeat) this.openPlaytest();
@@ -432,7 +447,7 @@ export class Willowbank {
 
   frame(time) {
     requestAnimationFrame(next=>this.frame(next));
-    if (!this.playing || document.hidden || !this.state) return;
+    if (!this.playing || this.upright || document.hidden || !this.state) return;
     const elapsed=this.previousFrame?Math.min(.0834,(time-this.previousFrame)/1000):0;
     this.previousFrame=time;
     this.accumulator+=elapsed;
@@ -444,7 +459,7 @@ export class Willowbank {
       steps++;
     }
     if (!this.editor) {
-      this.camera.update(this.player,this.state.settings.reduced,this.player.mapId==='farm' && !this.startedMoving && !this.portrait);
+      this.camera.update(this.player,this.state.settings.reduced,this.player.mapId==='farm' && !this.startedMoving);
     }
     this.renderer.draw(this,time,now);
     if (time>=this.nextUI) {
@@ -599,7 +614,7 @@ export class Willowbank {
   }
 
   worldClick(event) {
-    if (!this.playing || this.modal || this.transitioning) return;
+    if (!this.playing || this.upright || this.modal || this.transitioning) return;
     const point=worldPoint(this.canvas,this.camera,event);
     if (this.editor) {
       this.editor.selected.x=Math.floor(point.x/TILE);
@@ -630,7 +645,7 @@ export class Willowbank {
 
   act(target=this.focus) {
     const stamp=performance.now();
-    if (!this.playing || this.pending || this.transitioning || this.editor || this.celebrating || stamp-this.lastAction<180) return;
+    if (!this.playing || this.upright || this.pending || this.transitioning || this.editor || this.celebrating || stamp-this.lastAction<180) return;
     this.lastAction=stamp;
     if (this.cast) return this.reel();
     if (!target || !canReach(this.player,target,this.state.decorations)) return;
@@ -889,7 +904,7 @@ export class Willowbank {
     this.modal={type,data};
     this.sheet.querySelector('.dialog-toast')?.remove();
     this.refreshPanel();
-    if (!this.sheet.open) this.sheet.showModal();
+    if (!this.upright && !this.sheet.open) this.sheet.showModal();
   }
   refreshPanel() {
     if (!this.modal) return;

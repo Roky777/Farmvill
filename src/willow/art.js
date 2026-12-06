@@ -4,19 +4,29 @@ export const paintedProps=Object.fromEntries(
   'house coop barn shop emptyMira miraStall closedPip pipStall workshop fountain flowerStall bridge riverSign groveArch blossomSign picnicTable'
     .split(' ').map(id=>[id,'storybook-'+id]),
 );
+export const sproutSprites=new Set((
+  'house workbench dev barn soil shop flowerStall lumi board workshop appleTree bridge fence dreamOak mossRock blossomFence '+
+  'mira bag journal feed wheat chicken bird bee wood pot wheat0 wheat1 wheat2 carrot can seed sunflower bread bouquet egg cow wet '+
+  'dreamWillow dreamCherry peachTree alder youngBlossom coop oven jamPot dairy emptyMira miraStall closedPip pipStall fountain bell groveArch blossomSign '+
+  'dreamGrass dreamGrassAlt mintFescue freshFern poppies lupines buttercups clover pinkMeadow hydrangea flowerbox freshTurf springPetals '+
+  'apple strawberry blueberry pumpkin sunnyfish stripefin pebblefish jam milk cheese reed feedbag bench lantern arch pennant gardenSign '+
+  'wheatSeed carrotSeed strawberrySeed blueberrySeed pumpkinSeed sunflowerSeed willow-walk0 willow-walk1 willow-walk2 '+
+  'south north east west south1 north1 east1 west1 south2 north2 east2 west2'
+).split(' ').concat(['carrot','strawberry','blueberry','pumpkin','sunflower'].flatMap(crop=>[0,1,2].map(stage=>crop+stage))));
+export const artFile=id=>sproutSprites.has(id)?'sprout-'+id:paintedProps[id]??id;
 export const artURL=(id,extension='png')=>{
-  const url=new URL((paintedProps[id]??id)+'.'+extension,directory);
+  const url=new URL(artFile(id)+'.'+extension,directory);
   url.search=sourceVersion;
   return url.href;
 };
-export const coreImages=('house coop south north east west wheat carrot seed pot soil wet board can bag bouquet shrub fence '+
+export const coreImages=('house coop bird bee south north east west wheat carrot seed pot journal soil wet board can bag bouquet shrub fence '+
   'alder youngBlossom riverGrass oatGrass dreamOak dreamWillow dreamCherry peachTree hydrangea flowerbox mossRock blossomFence '+
   'clover poppies lupines buttercups dreamGrass dreamGrassAlt mintFescue pinkMeadow creekPebbles freshFern freshTurf springPetals').split(' ');
-export const baseTerrain=['cover','storybook-farm'];
+export const baseTerrain=['sprout-cover','sprout-farm'];
 const chapterArt={
-  2:'chicken egg bread oven feed bench chickenHappy chickenFeedPose',
+  2:'chicken egg bread oven feed feedbag bench chickenHappy chickenFeedPose',
   3:'strawberry berry jam wood reed sunnyfish stripefin pebblefish lantern workbench jamPot acorn',
-  4:'blueberry barn milk cow cowHappy cowFeedPose cheese apple arch dairy gardenSign flowerStall picnicTable',
+  4:'blueberry barn milk cow cowHappy cowFeedPose cheese apple appleTree arch dairy gardenSign flowerStall picnicTable',
   5:'pumpkin sunflower pennant bell',
 };
 const groups={
@@ -60,7 +70,7 @@ export class Art {
     if (images.includes(null)) throw assetError();
   }
   title() {
-    return this.require(['wheat','south','south1','south2'],['cover']);
+    return this.require(['wheat','south','south1','south2'],['sprout-cover']);
   }
   chapter(chapter) {
     const sprites=[];
@@ -71,7 +81,7 @@ export class Art {
     return this.require(sprites);
   }
   region(id) {
-    return this.require(split(groups[id]),['storybook-'+id]);
+    return this.require(split(groups[id]),['sprout-'+id]);
   }
   look(look={hair:0}) {
     const id=look.hair;

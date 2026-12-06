@@ -1,6 +1,6 @@
 # Willowbank Market
 
-Run `npm start` and open `http://localhost:5173/`. The game includes its local art, music, sound effects, and font. Play in portrait or landscape. The camera and touch controls adapt when you rotate your phone.
+Run `npm start` and open `http://localhost:5173/`. The game includes its local art, music, sound effects, and font. Play in landscape. Turn a phone sideways to start or resume.
 
 - Move with WASD, the arrow keys, or the lower-left joystick.
 - Walk up to something and tap it or the gold action button. On a keyboard, press E or Space to act and Q to switch between nearby targets.
@@ -24,4 +24,4 @@ The playtest farm and its clock persist across reloads in a separate save. Open 
 
 ## GDD coverage
 
-The five-chapter campaign and all seven activities are playable. The current build supports portrait play and uses the simplified bag and journal. Villagers use single dialogue cards. Remaining release checks include physical phone and low-end performance, Safari and Edge validation, and supervised Grades 1–3 playtesting.
+The five-chapter campaign and all seven activities are playable. The current build plays in landscape and uses the simplified bag and journal. Villagers use single dialogue cards. Remaining release checks include physical phone and low-end performance, Safari and Edge validation, and supervised Grades 1–3 playtesting.

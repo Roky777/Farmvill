@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Art} from '../src/willow/art.js';
-import {Camera,viewportFor,worldPoint} from '../src/willow/engine.js';
+import {Camera,worldPoint} from '../src/willow/engine.js';
 
 test('an area remains pending until its critical sprite has decoded; failed art retries',async()=>{
   const original=globalThis.Image;
@@ -35,16 +35,11 @@ test('an area remains pending until its critical sprite has decoded; failed art 
   } finally { globalThis.Image=original; }
 });
 
-test('mobile viewports preserve the canvas aspect ratio and point mapping after rotation',()=>{
-  const camera=new Camera(), portrait=viewportFor(390,844);
-  assert.ok(portrait.width<portrait.height);
-  assert.ok(Math.abs(portrait.width/portrait.height-390/844)<1e-10);
-  camera.resize(portrait);
+test('touch maps to the fixed landscape camera through the letterboxed canvas',()=>{
+  const camera=new Camera();
   camera.update({mapId:'farm',x:780,y:450,facing:'north'},true);
-  const canvas={getBoundingClientRect:()=>({left:5,top:10,width:390,height:844})};
-  assert.deepEqual(worldPoint(canvas,camera,{clientX:200,clientY:432}),
-    {x:camera.x+portrait.width/2,y:camera.y+portrait.height/2});
-  camera.resize(viewportFor(844,390));
-  assert.equal(camera.mapId,null);
+  const canvas={getBoundingClientRect:()=>({left:20,top:10,width:640,height:360})};
+  assert.deepEqual(worldPoint(canvas,camera,{clientX:340,clientY:190}),
+    {x:camera.x+480,y:camera.y+270});
   assert.deepEqual([camera.width,camera.height],[960,540]);
 });

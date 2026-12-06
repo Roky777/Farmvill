@@ -1,5 +1,5 @@
-import {TILE,center} from './content.js?v=e427bf6b5a42';
-import {maps,nodes,canReach,footClear} from './maps.js?v=e427bf6b5a42';
+import {TILE,center} from './content.js?v=1c22edcaf573';
+import {maps,nodes,canReach,footClear} from './maps.js?v=1c22edcaf573';
 
 export const WIDTH=960, HEIGHT=540, STEP=1/60;
 export const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
@@ -43,12 +43,6 @@ export function resolveFocus(player,state,previous=null,explicit=null,facingChan
   return {target:next?.node??null,list:list.map(x=>x.node)};
 }
 
-export function viewportFor(width,height) {
-  if (width>=height || !width || !height) return {width:WIDTH,height:HEIGHT};
-  const logicalWidth=clamp(Math.round(Math.min(width*1.4,width*950/height)),340,660);
-  return {width:logicalWidth,height:logicalWidth*height/width};
-}
-
 export class Camera {
   constructor() {
     this.x=0;
@@ -56,12 +50,6 @@ export class Camera {
     this.mapId=null;
     this.width=WIDTH;
     this.height=HEIGHT;
-  }
-  resize({width,height}) {
-    if (width===this.width && height===this.height) return;
-    this.width=width;
-    this.height=height;
-    this.mapId=null;
   }
   update(player,reduced,onboarding=false) {
     const [w,h]=maps[player.mapId].size.map(n=>n*TILE);

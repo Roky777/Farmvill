@@ -41,3 +41,13 @@ The built-in ImageGen work used the original Sproutville field and building asse
 | Paint the five top-down terrain maps to match the supplied tile layouts. Use open grass, golden dirt, warm village stone, fern-green shade, orchard petals, and a harbor-blue river with foam and layered rocks. Keep building footprints and walking areas clear. | `storybook-farm.webp`, `storybook-village.webp`, `storybook-river.webp`, `storybook-grove.webp`, `storybook-orchard.webp` |
 | Paint isolated farm and market buildings with friendly silhouettes, hand ink, warm upper-left daylight, and cool shadows. Include each open and closed stall state. | `storybook-house.png` and the other `storybook-*.png` building cutouts |
 | Paint a horizontal cedar footbridge, a blue wave sign, a leaf arch, and a blossom post. Keep each landmark recognizable at walking scale. | `storybook-bridge.png`, `storybook-riverSign.png`, `storybook-groveArch.png`, `storybook-blossomSign.png` |
+
+## Original Sproutville art direction
+
+Willowbank reuses original Sproutville atlas cutouts for the farmhouse, barn, bridge, shop, crops, tools, trees, and wildlife. The book icon comes from the existing Clock & Calendar artwork. Built-in ImageGen supplied matching assets for the scenes, people, and items that needed new art.
+
+| Prompt set | Runtime export |
+| --- | --- |
+| Match the original Sproutville's heavy dark contours, saturated colors, and clear cartoon shapes for the gameplay buildings, crops, fish, supplies, and plants. | `assets/willow/sprout-*.png` |
+| Draw four contact and passing poses in each direction for the straw hat, short hair, and bun options. Preserve the source farmer's blue overalls and green shirt. | `sprout-willow-walk0.png`, `sprout-willow-walk1.png`, `sprout-willow-walk2.png` |
+| Paint a bright farm cover and simple lawn, dirt, paving, and water materials. Use the game maps to place paths and riverbanks. | `sprout-cover.webp` and the five `sprout-<area>.webp` backgrounds |

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {advanceWalkDistance,strideLength,walkFacings,walkFrame} from '../src/willow/avatar-motion.js';
-import {coreImages,paintedProps} from '../src/willow/art.js';
+import {coreImages,paintedProps,artFile} from '../src/willow/art.js';
 import {scenery} from '../src/willow/scenery.js';
 
 test('the four-direction walk atlas advances by traveled distance, and every hairstyle has its own full sheet',()=>{
@@ -14,7 +14,7 @@ test('the four-direction walk atlas advances by traveled distance, and every hai
       [0,1,2,3].map(column=>({row,column})));
     assert.deepEqual(walkFrame(facing,strideLength),{column:0,row});
   }
-  const sheets=[0,1,2].map(hair=>readFileSync(new URL('../assets/willow/willow-walk'+hair+'.png',import.meta.url)));
+  const sheets=[0,1,2].map(hair=>readFileSync(new URL('../assets/willow/'+artFile('willow-walk'+hair)+'.png',import.meta.url)));
   for (const sheet of sheets) {
     assert.equal(sheet.subarray(1,4).toString(),'PNG');
     assert.deepEqual([sheet.readUInt32BE(16),sheet.readUInt32BE(20)],[384,448]);
@@ -25,7 +25,7 @@ test('the four-direction walk atlas advances by traveled distance, and every hai
 
 test('every planned meadow, landmark, and paint texture ships with the game',()=>{
   for (const [area,{patches,trees}] of Object.entries(scenery)) {
-    assert.ok(existsSync(new URL('../assets/willow/dream-ground-'+area+'.webp',import.meta.url)));
+    assert.ok(existsSync(new URL('../assets/willow/sprout-'+area+'.webp',import.meta.url)));
     assert.ok(patches.some(p=>p.kind==='flower') && patches.some(p=>p.kind==='grass'));
     for (const sprite of [...patches,...trees]) assert.ok(coreImages.includes(sprite.id),area+'/'+sprite.id);
   }
@@ -34,7 +34,7 @@ test('every planned meadow, landmark, and paint texture ships with the game',()=
 test('the five painted area plates and original architecture are shipped locally',()=>{
   const art=new URL('../assets/willow/',import.meta.url);
   for (const area of ['farm','village','river','grove','orchard']) {
-    const plate=readFileSync(new URL('storybook-'+area+'.webp',art));
+    const plate=readFileSync(new URL('sprout-'+area+'.webp',art));
     assert.equal(plate.subarray(8,12).toString(),'WEBP',area);
   }
   for (const id of Object.values(paintedProps)) {

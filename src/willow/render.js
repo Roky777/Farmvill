@@ -1,9 +1,9 @@
-import {TILE,center,species} from './content.js?v=e427bf6b5a42';
-import {maps,nodes,inside,footprint,mapRoute} from './maps.js?v=e427bf6b5a42';
-import {availableQuests,canRing,cyclePhase,has,plotPhase,selectedGoal} from './game.js?v=e427bf6b5a42';
-import {clamp,destination} from './engine.js?v=e427bf6b5a42';
-import {noise,scenery,wind} from './scenery.js?v=e427bf6b5a42';
-import {walkFrame,walkFacings,strideLength} from './avatar-motion.js?v=e427bf6b5a42';
+import {TILE,center,species} from './content.js?v=1c22edcaf573';
+import {maps,nodes,inside,footprint,mapRoute} from './maps.js?v=1c22edcaf573';
+import {availableQuests,canRing,cyclePhase,has,plotPhase,selectedGoal} from './game.js?v=1c22edcaf573';
+import {clamp,destination} from './engine.js?v=1c22edcaf573';
+import {noise,scenery,wind} from './scenery.js?v=1c22edcaf573';
+import {walkFrame,walkFacings,strideLength} from './avatar-motion.js?v=1c22edcaf573';
 
 const ink='#273641', cream='#fff0ca';
 const shades={farm:'#a6cc68',village:'#acd589',river:'#8bcba5',grove:'#80bf85',orchard:'#c9dc79'};
@@ -69,7 +69,7 @@ export class Renderer {
     const cached=this.grounds.get(id);
     if (cached) return cached;
     const [w,h]=maps[id].size.map(dim=>dim*TILE), image=canvasAt(w,h), ctx=image.getContext('2d');
-    const plate=this.art.get('storybook-'+id);
+    const plate=this.art.get('sprout-'+id);
     if (plate) ctx.drawImage(plate,0,0,w,h);
     else {
       ctx.fillStyle=shades[id];
@@ -172,7 +172,7 @@ export class Renderer {
     }
     const image=c.getImageData(0,0,width,height), pixels=image.data;
     const skinTones=[.25,0,-.22,-.40];
-    const shirts=[[0,0,0],[-69,-16,52],[-92,9,22],[18,-52,-11]];
+    const shirts=[[0,0,0],[32,-39,83],[-23,3,51],[78,-46,8]];
     for (let i=0;i<pixels.length;i+=4) {
       if (pixels[i+3]<40) continue;
       const x=(i/4%width)/width,y=Math.floor(i/4/width)/height;
@@ -183,7 +183,7 @@ export class Renderer {
         pixels[i]+=change;
         pixels[i+1]+=change*1.05;
         pixels[i+2]+=change*.73;
-      } else if (y>.38 && y<.79 && r>105 && r-g>15 && g-b>22 && g>r*.52) {
+      } else if (y>.30 && y<.72 && g>70 && g>r+13 && g>b+18) {
         for (let k=0;k<3;k++) pixels[i+k]+=shirts[look.shirt][k];
       }
     }
@@ -226,6 +226,16 @@ export class Renderer {
     const visible=(x,y,w=70)=>x+w>=camera.x-32 && x-w<=camera.x+camera.width+32 &&
       y+w>=camera.y-32 && y-w<=camera.y+camera.height+32;
     const enqueue=(x,y,w,draw)=>{if (visible(x,y,w)) queue.push({y,draw});};
+    const inspect=(x,y,w,h)=> {
+      if (state.settings.reduced) return;
+      const c=this.ctx;
+      const pulse=.5+.5*Math.sin(animation/145);
+      c.strokeStyle='rgba(255,230,125,'+(.40+pulse*.42)+')';
+      c.lineWidth=1.7;
+      c.beginPath();
+      c.ellipse(x,y,w+pulse*2,h+pulse,0,0,Math.PI*2);
+      c.stroke();
+    };
     const interact=(n,icon,note)=> {
       enqueue(n.x,n.y+8,45,()=>{
         this.shadow(n.x,n.y+8,31,.13);
@@ -269,6 +279,17 @@ export class Renderer {
         this.shadow(mid,base,scale);
         const over=player.y<base && player.y>base-scale*.7 && Math.abs(player.x-mid)<scale*.33 && player.y>y-30;
         if (!this.sprite(art,mid,base,scale,scale,over?.42:1)) this.label(p.art,mid,base-12,{size:12});
+        if (p.art==='fountain' && animation) {
+          const c=this.ctx, t=(animation%980)/980;
+          for (let i=0;i<2;i++) {
+            const ripple=(t+i*.5)%1;
+            c.strokeStyle='rgba(212,253,255,'+(.65*(1-ripple))+')';
+            c.lineWidth=1.35;
+            c.beginPath();
+            c.ellipse(mid,base-29,9+ripple*15,3+ripple*6,0,0,Math.PI*2);
+            c.stroke();
+          }
+        }
         if (resident) {
           this.label('✓',mid-11,base-25,{size:13,background:'#46614d'});
           this.sprite(species[resident.species].product,mid+9,base-13,23);
@@ -312,8 +333,22 @@ export class Renderer {
               this.sprite(plot.crop,n.x,n.y+9,22+stage*5,25+stage*5);
             }
           }
-          if (phase==='dry' || phase==='ready') this.label(phase==='dry'?'♦':'✓',n.x+13,n.y-16,
-            {size:11,background:phase==='dry'?'#377f91':'#46614d'});
+          if (phase==='dry') {
+            const c=this.ctx;
+            c.fillStyle='#318cc8';
+            c.strokeStyle='#fff4cc';
+            c.lineWidth=1.5;
+            c.beginPath();
+            c.moveTo(n.x+12,n.y-20);
+            c.quadraticCurveTo(n.x+23,n.y-10,n.x+12,n.y-8);
+            c.quadraticCurveTo(n.x+2,n.y-10,n.x+12,n.y-20);
+            c.fill();
+            c.stroke();
+          }
+          if (phase==='ready') {
+            inspect(n.x,n.y+9,13,5);
+            this.label('✓',n.x+13,n.y-16,{size:11,background:'#2e724a'});
+          }
         });
       } else if (n.type==='npc') {
         enqueue(n.x,n.y+10,65,()=>{
@@ -327,7 +362,7 @@ export class Renderer {
         if (n.item==='apple') {
           enqueue(n.x,n.y+8,130,()=>{
             this.shadow(n.x,n.y+3,92);
-            this.sprite('dreamCherry',n.x,n.y+10,96,100,player.y<n.y&&player.y>n.y-70&&Math.abs(player.x-n.x)<32?.4:1);
+            this.sprite('appleTree',n.x,n.y+10,96,100,player.y<n.y&&player.y>n.y-70&&Math.abs(player.x-n.x)<32?.4:1);
             if (!dim) this.sprite('apple',n.x+10,n.y-18,22);
           });
         } else if (n.item==='berry') {
@@ -341,7 +376,9 @@ export class Renderer {
       } else if (n.type==='animal') {
         for (const [i,[animalId,a]] of Object.entries(state.animals).filter(([,a])=>a.species===n.species).entries()) {
           const reaction=app.petReaction?.target===n.id && app.petReaction.index===i && now<app.petReaction.until;
-        const x=n.x+46+i*32+(reduced?0:10*Math.sin(animation/1200+i*2));
+          const rhythm=animation/1400+i*2.4;
+          const step=animation ? 11*Math.sin(rhythm) : 0;
+          const x=n.x+46+i*32+step;
           const y=n.y-22-(i%2)*27;
           enqueue(x,y,68,()=>{
             this.shadow(x,y,42);
@@ -349,7 +386,7 @@ export class Renderer {
               app.worldEffect.animal===animalId && now<app.worldEffect.until;
             const pose=reaction?a.species+'Happy':feeding?a.species+'FeedPose':a.species;
             const art=this.art.get(pose)?pose:a.species;
-            this.sprite(art,x,y-(reaction&&!reduced?4:0),a.species==='cow'?53:36,51,1,Math.cos(animation/1200+i*2)<0);
+            this.sprite(art,x,y-(reaction&&!reduced?4:0),a.species==='cow'?53:36,51,1,!!animation && Math.cos(rhythm)<0);
             if (reaction) this.label('♥',x,y-55,{size:13,background:'#98513e'});
             if (cyclePhase(a,now)==='ready') this.sprite(species[a.species].product,x,y-44,20);
           });
@@ -376,7 +413,7 @@ export class Renderer {
       }
       if (state.flags.restored) for (let i=0;i<6;i++) {
         const {x,y}=center([13+i*2,9]);
-        enqueue(x,y,60,()=>this.sprite('pennant',x,y,29,59));
+        enqueue(x,y,60,()=>this.sprite('pennant',x,y,29+(animation?Math.sin(animation/230+i)*3:0),59));
       }
     }
     if (id==='farm') {
@@ -473,19 +510,15 @@ export class Renderer {
       }
     }
     for (const [i,plant] of scenery[id].butterflies.entries()) {
-      const phase=time/480+i, wing=Math.max(.7,Math.abs(Math.sin(time/64+i))*4.6);
+      const phase=time/480+i;
       const x=plant.x+Math.sin(phase*.62)*34,y=plant.y-15+Math.cos(phase*.83)*12;
       if (!visible(x,y)) continue;
-      c.save();
-      c.translate(x,y);
-      c.rotate(Math.sin(phase)*.55);
-      c.fillStyle=['#ffb94b','#ee82ba','#e5cbff'][i%3];
-      c.globalAlpha=.82;
-      c.beginPath();
-      c.ellipse(-wing*.64,0,wing,2.5,.38,0,Math.PI*2);
-      c.ellipse(wing*.64,0,wing,2.5,-.38,0,Math.PI*2);
-      c.fill();
-      c.restore();
+      this.sprite('bee',x,y,17,15,.92,Math.cos(phase*.62)<0);
+    }
+    if (id==='farm' || id==='grove') {
+      const t=(time%16000)/16000;
+      const x=64+t*(w-128),y=h*.26+Math.sin(t*6.28)*30;
+      if (visible(x,y) && t>.1 && t<.87) this.sprite('bird',x,y,24,20,Math.min(1,(t-.1)*18,(.87-t)*18));
     }
     c.restore();
   }

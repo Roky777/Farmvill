@@ -1,9 +1,9 @@
-import {crops,items,recipes,species,milestones,villagers,decor} from './content.js?v=e427bf6b5a42';
-import {maps,nodes} from './maps.js?v=e427bf6b5a42';
-import {artURL} from './art.js?v=e427bf6b5a42';
+import {crops,items,recipes,species,milestones,villagers,decor} from './content.js?v=1c22edcaf573';
+import {maps,nodes} from './maps.js?v=1c22edcaf573';
+import {artURL} from './art.js?v=1c22edcaf573';
 import {
   availableQuests, canRing, canSkip, count, cyclePhase, DEFAULT_LOOK, has, plotPhase, recoverySeed, selectedGoal,
-} from './game.js?v=e427bf6b5a42';
+} from './game.js?v=1c22edcaf573';
 
 export function el(tag,attrs={},...children) {
   const node=document.createElement(tag);
@@ -23,7 +23,7 @@ const actions=(...children)=>el('div',{class:'actions'},children);
 const card=(...children)=>el('article',{class:'card'},children);
 const cards=(children,grid=false)=>el('div',{class:grid?'cards grid':'cards'},children);
 export function itemIcon(id,describe=false) {
-  const filename={chickenFeed:'seed',cowFeed:'seed'}[id]??items[id]?.icon??id;
+  const filename={chickenFeed:'feedbag',cowFeed:'feedbag'}[id]??items[id]?.icon??id;
   return el('img',{src:artURL(filename),alt:describe?(items[id]?.name??id):'',decoding:'async',
     onError:event=>{event.currentTarget.hidden=true;}});
 }
@@ -77,9 +77,9 @@ export class Panels {
     })));
     return [edit?'Your farm look':'Choose your look',[
       el('div',{class:'look-grid'},el('div',{class:'look-preview'},el('img',{src:image?.toDataURL()??artURL('south'),alt:'Your farmer'})),
-        el('div',{class:'cards'},p('Hair'),palette('hair',['Bob','Crop','Bun']),p('Skin tone'),
+        el('div',{class:'cards'},p('Hair'),palette('hair',['Hat','Crop','Bun']),p('Skin tone'),
           palette('skin',['Light','Warm','Tan','Deep'],['#fbd2a6','#e59f6f','#aa684b','#704536']),p('Shirt color'),
-          palette('shirt',['Gold','Lavender','Teal','Coral'],['#dba049','#9687b1','#70a495','#be634b']))),
+          palette('shirt',['Green','Lavender','Teal','Coral'],['#76a73a','#9687b1','#70a495','#be634b']))),
       actions(button(edit?'Save look':'Let’s go',()=>edit?this.cmd({type:'look',look},()=>this.app.close()):this.app.newFarm(look),{primary:true}),
         !edit && button('Skip',()=>this.app.newFarm(DEFAULT_LOOK))),
     ]];
