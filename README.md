@@ -21,3 +21,7 @@ Open \`index.html?debug=1\`, then use **Playtest tools** on the title screen or 
 - **Tools** advances the playtest clock, fills a pinned delivery, adds coins and supplies, or grants individual items.
 
 The playtest farm and its clock persist across reloads in a separate save. Open the game without \`?debug=1\` to return to your regular farm.
+
+## GDD coverage
+
+The five-chapter campaign and all seven activities are playable. The current build supports portrait play and uses the simplified bag and journal. Villagers use single dialogue cards. Remaining release checks include physical phone and low-end performance, Safari and Edge validation, and supervised Grades 1–3 playtesting.

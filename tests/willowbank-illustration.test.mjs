@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {advanceWalkDistance,strideLength,walkFacings,walkFrame} from '../src/willow/avatar-motion.js';
-import {coreImages} from '../src/willow/art.js';
+import {coreImages,paintedProps} from '../src/willow/art.js';
 import {scenery} from '../src/willow/scenery.js';
 
 test('the four-direction walk atlas advances by traveled distance, and every hairstyle has its own full sheet',()=>{
@@ -28,5 +28,18 @@ test('every planned meadow, landmark, and paint texture ships with the game',()=
     assert.ok(existsSync(new URL('../assets/willow/dream-ground-'+area+'.webp',import.meta.url)));
     assert.ok(patches.some(p=>p.kind==='flower') && patches.some(p=>p.kind==='grass'));
     for (const sprite of [...patches,...trees]) assert.ok(coreImages.includes(sprite.id),area+'/'+sprite.id);
+  }
+});
+
+test('the five painted area plates and original architecture are shipped locally',()=>{
+  const art=new URL('../assets/willow/',import.meta.url);
+  for (const area of ['farm','village','river','grove','orchard']) {
+    const plate=readFileSync(new URL('storybook-'+area+'.webp',art));
+    assert.equal(plate.subarray(8,12).toString(),'WEBP',area);
+  }
+  for (const id of Object.values(paintedProps)) {
+    const sprite=readFileSync(new URL(id+'.png',art));
+    assert.equal(sprite.subarray(1,4).toString(),'PNG',id);
+    assert.equal(sprite.readUInt8(25),6,id+' has transparent surroundings');
   }
 });

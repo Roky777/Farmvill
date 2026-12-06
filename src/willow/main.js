@@ -1,17 +1,17 @@
-import {TILE,HOME,center,crops,decor,items,recipes,species} from './content.js?v=b6043e1ef14d';
-import {maps,nodes,canReach,validPlacement} from './maps.js?v=b6043e1ef14d';
+import {TILE,HOME,center,crops,decor,items,recipes,species} from './content.js?v=e427bf6b5a42';
+import {maps,nodes,canReach,validPlacement} from './maps.js?v=e427bf6b5a42';
 import {
   availableQuests,canRing,count,cyclePhase,DEFAULT_SETTINGS,has,plotPhase,selectedGoal,startCast,validateContent,
-} from './game.js?v=b6043e1ef14d';
-import {FarmStore} from './save.js?v=b6043e1ef14d';
-import {Art} from './art.js?v=b6043e1ef14d';
-import {Renderer} from './render.js?v=b6043e1ef14d';
-import {Sound} from './audio.js?v=b6043e1ef14d';
-import {Camera,STEP,clamp,gateAt,joystick,movePlayer,resolveFocus,viewportFor,worldPoint} from './engine.js?v=b6043e1ef14d';
-import {Panels,button,el,itemIcon,remaining} from './panels.js?v=b6043e1ef14d';
-import {playtestPanel} from './playtest-panel.js?v=b6043e1ef14d';
-import {runPlaytest} from './playtest.js?v=b6043e1ef14d';
-import {advanceWalkDistance} from './avatar-motion.js?v=b6043e1ef14d';
+} from './game.js?v=e427bf6b5a42';
+import {FarmStore} from './save.js?v=e427bf6b5a42';
+import {Art} from './art.js?v=e427bf6b5a42';
+import {Renderer} from './render.js?v=e427bf6b5a42';
+import {Sound} from './audio.js?v=e427bf6b5a42';
+import {Camera,STEP,clamp,gateAt,joystick,movePlayer,resolveFocus,viewportFor,worldPoint} from './engine.js?v=e427bf6b5a42';
+import {Panels,button,el,itemIcon,remaining} from './panels.js?v=e427bf6b5a42';
+import {playtestPanel} from './playtest-panel.js?v=e427bf6b5a42';
+import {runPlaytest} from './playtest.js?v=e427bf6b5a42';
+import {advanceWalkDistance} from './avatar-motion.js?v=e427bf6b5a42';
 
 const byId=id=>document.getElementById(id);
 const movementKeys={
@@ -55,6 +55,7 @@ export class Willowbank {
     this.lastStep=0;
     this.walkDistance=0;
     this.toasts=[];
+    this.seenRecipeFinishes=new Map();
     this.lifecycle();
   }
 
@@ -217,6 +218,11 @@ export class Willowbank {
         this.recovered=false;
       }
       this.lastLocationSave=performance.now();
+      this.seenRecipeFinishes.clear();
+      const now=this.now();
+      for (const [station,job] of Object.entries(this.state.jobs)) {
+        if (job.readyAt<=now) this.seenRecipeFinishes.set(station,job.readyAt);
+      }
       this.sound.unlock(this.state.settings,mapId);
       this.sound.sync(this.state.settings,mapId,true);
       this.prefetchRoutes();
@@ -444,7 +450,20 @@ export class Willowbank {
     if (time>=this.nextUI) {
       this.nextUI=time+240;
       this.refresh(now);
+      this.announceRecipeReady(now);
     }
+  }
+
+  announceRecipeReady(now) {
+    if (this.player.mapId!=='farm' || this.transitioning || this.modal) return;
+    const {x,y,width,height}=this.camera;
+    const visible=Object.entries(this.state.jobs).filter(([id,job])=>{
+      const station=nodes[id];
+      return job.readyAt<=now && this.seenRecipeFinishes.get(id)!==job.readyAt &&
+        station.x>=x && station.x<=x+width && station.y>=y && station.y<=y+height;
+    });
+    for (const [id,job] of visible) this.seenRecipeFinishes.set(id,job.readyAt);
+    if (visible.length) this.sound.play('quest',this.state.settings);
   }
 
   update(time,now) {

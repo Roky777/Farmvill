@@ -1,14 +1,18 @@
 const directory=new URL('../../assets/willow/',import.meta.url);
 const sourceVersion=new URL(import.meta.url).search;
+export const paintedProps=Object.fromEntries(
+  'house coop barn shop emptyMira miraStall closedPip pipStall workshop fountain flowerStall bridge riverSign groveArch blossomSign picnicTable'
+    .split(' ').map(id=>[id,'storybook-'+id]),
+);
 export const artURL=(id,extension='png')=>{
-  const url=new URL(id+'.'+extension,directory);
+  const url=new URL((paintedProps[id]??id)+'.'+extension,directory);
   url.search=sourceVersion;
   return url.href;
 };
 export const coreImages=('house coop south north east west wheat carrot seed pot soil wet board can bag bouquet shrub fence '+
   'alder youngBlossom riverGrass oatGrass dreamOak dreamWillow dreamCherry peachTree hydrangea flowerbox mossRock blossomFence '+
   'clover poppies lupines buttercups dreamGrass dreamGrassAlt mintFescue pinkMeadow creekPebbles freshFern freshTurf springPetals').split(' ');
-export const baseTerrain=['cover','dream-ground-farm','dream-ground-village','dream-ground-path'];
+export const baseTerrain=['cover','storybook-farm'];
 const chapterArt={
   2:'chicken egg bread oven feed bench chickenHappy chickenFeedPose',
   3:'strawberry berry jam wood reed sunnyfish stripefin pebblefish lantern workbench jamPot acorn',
@@ -16,8 +20,8 @@ const chapterArt={
   5:'pumpkin sunflower pennant bell',
 };
 const groups={
-  village:'shop miraStall pipStall workshop fountain mira pip dev emptyMira closedPip',
-  river:'bridge lumi bankW0 bankW1 bankW2 bankW3 bankE0 bankE1 bankE2 bankE3',
+  village:'shop miraStall pipStall workshop fountain mira pip dev emptyMira closedPip riverSign groveArch',
+  river:'bridge lumi blossomSign',
   orchard:'picnicTable',grove:'',
 };
 const stages={1:['wheat','carrot'],3:['strawberry'],4:['blueberry'],5:['pumpkin','sunflower']};
@@ -67,7 +71,7 @@ export class Art {
     return this.require(sprites);
   }
   region(id) {
-    return this.require(split(groups[id]),id==='river'?['dream-ground-river','dream-ground-water']:['dream-ground-'+id]);
+    return this.require(split(groups[id]),['storybook-'+id]);
   }
   look(look={hair:0}) {
     const id=look.hair;
@@ -75,7 +79,7 @@ export class Art {
   }
   scene(id,chapter,look) {
     return Promise.all([
-      this.require(coreImages,['dream-ground-path','dream-ground-village']),
+      this.require(coreImages),
       this.look(look),
       this.chapter(chapter),
       this.region(id),

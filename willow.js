@@ -1,4 +1,4 @@
-import {Willowbank} from './src/willow/main.js?v=b6043e1ef14d';
+import {Willowbank} from './src/willow/main.js?v=e427bf6b5a42';
 
 const game = new Willowbank();
 game.boot();

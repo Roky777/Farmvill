@@ -31,3 +31,13 @@ Built-in ImageGen produced the spring repaint and full-body walking frames. The 
 | Paint a spring oak, willow, blossoming cherry, copper peach tree, hydrangea, flowerbox, mossy boulder, and pale cottage fence. | Landmark PNGs |
 
 The walk atlases have 96 × 112 cells, with rows for south, north, east, and west. Advance through the four columns with distance traveled. The breeze bends foliage toward the tips while leaving roots in place. Airborne petals, pollen, and butterfly motion follow the reduced-motion setting.
+
+## Sproutville and Earth Care Rangers art pass
+
+The built-in ImageGen work used the original Sproutville field and building assets for readable shapes and color blocks, and the Earth Care Rangers harbor and shoreline illustrations for ink edges, painted materials, and coastal light. The tile authoring maps supplied the terrain layout. Measurements and edits are independent of collision and save data.
+
+| Prompt set | Runtime export |
+| --- | --- |
+| Paint the five top-down terrain maps to match the supplied tile layouts. Use open grass, golden dirt, warm village stone, fern-green shade, orchard petals, and a harbor-blue river with foam and layered rocks. Keep building footprints and walking areas clear. | `storybook-farm.webp`, `storybook-village.webp`, `storybook-river.webp`, `storybook-grove.webp`, `storybook-orchard.webp` |
+| Paint isolated farm and market buildings with friendly silhouettes, hand ink, warm upper-left daylight, and cool shadows. Include each open and closed stall state. | `storybook-house.png` and the other `storybook-*.png` building cutouts |
+| Paint a horizontal cedar footbridge, a blue wave sign, a leaf arch, and a blossom post. Keep each landmark recognizable at walking scale. | `storybook-bridge.png`, `storybook-riverSign.png`, `storybook-groveArch.png`, `storybook-blossomSign.png` |

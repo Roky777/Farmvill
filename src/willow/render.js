@@ -1,21 +1,21 @@
-import {TILE,center,species} from './content.js?v=b6043e1ef14d';
-import {maps,nodes,inside,footprint,mapRoute} from './maps.js?v=b6043e1ef14d';
-import {availableQuests,canRing,cyclePhase,has,plotPhase,selectedGoal} from './game.js?v=b6043e1ef14d';
-import {clamp,destination} from './engine.js?v=b6043e1ef14d';
-import {noise,scenery,wind} from './scenery.js?v=b6043e1ef14d';
-import {walkFrame,walkFacings,strideLength} from './avatar-motion.js?v=b6043e1ef14d';
+import {TILE,center,species} from './content.js?v=e427bf6b5a42';
+import {maps,nodes,inside,footprint,mapRoute} from './maps.js?v=e427bf6b5a42';
+import {availableQuests,canRing,cyclePhase,has,plotPhase,selectedGoal} from './game.js?v=e427bf6b5a42';
+import {clamp,destination} from './engine.js?v=e427bf6b5a42';
+import {noise,scenery,wind} from './scenery.js?v=e427bf6b5a42';
+import {walkFrame,walkFacings,strideLength} from './avatar-motion.js?v=e427bf6b5a42';
 
 const ink='#273641', cream='#fff0ca';
 const shades={farm:'#a6cc68',village:'#acd589',river:'#8bcba5',grove:'#80bf85',orchard:'#c9dc79'};
 const rect=([a,b,c,d])=>[a*TILE,b*TILE,(c-a+1)*TILE,(d-b+1)*TILE];
 const sprites={miraStall:144,pipStall:142,fountain:83};
 const petalsByArea={farm:'#fff2a0',village:'#fff6b6',river:'#baf8e7',grove:'#e5ffc1',orchard:'#ffd0e5'};
-function paintedRoad(road,area) {
-  const [x,y,w,h]=rect(road);
-  if (area==='village') return [x,y,w,h];
-  const inset=area==='farm'?10:13;
-  return w>=h?[x,y+inset,w,h-inset*2]:[x+inset,y,w-inset*2,h];
-}
+const exitLandmarks={
+  farmEast:{art:'board',dx:-24,dy:69,w:35,h:47},
+  villageEast:{art:'riverSign',dx:-26,dy:69,w:42,h:63},
+  villageNorth:{art:'groveArch',dx:0,dy:55,w:113,h:86},
+  riverEast:{art:'blossomSign',dx:-28,dy:65,w:46,h:64},
+};
 function pathShape(ctx,[x,y,w,h],index,spread) {
   const left=x-spread, top=y-spread, right=x+w+spread, bottom=y+h+spread;
   const points=[];
@@ -66,98 +66,32 @@ export class Renderer {
     this.ctx.setTransform(pixelWidth/width,0,0,pixelHeight/height,0,0);
   }
   ground(id) {
-    const map=maps[id], grass=this.art.get('dream-ground-'+id), path=this.art.get(id==='village'?'dream-ground-village':'dream-ground-path'), water=this.art.get('dream-ground-water');
-    const banks=id==='river'?['bankW','bankE'].flatMap(side=>[0,1,2,3].map(i=>this.art.get(side+i))):[];
-    const version=[grass,path,id==='river'?water:null,...banks];
     const cached=this.grounds.get(id);
-    if (cached?.version.every((v,i)=>v===version[i])) return cached.image;
-    const [w,h]=map.size.map(dim=>dim*TILE), image=canvasAt(w,h), ctx=image.getContext('2d');
-    const paint=(texture,color)=>{ctx.fillStyle=texture?ctx.createPattern(texture,'repeat'):color;};
-    paint(grass,shades[id]);
-    ctx.fillRect(0,0,w,h);
+    if (cached) return cached;
+    const [w,h]=maps[id].size.map(dim=>dim*TILE), image=canvasAt(w,h), ctx=image.getContext('2d');
+    const plate=this.art.get('storybook-'+id);
+    if (plate) ctx.drawImage(plate,0,0,w,h);
+    else {
+      ctx.fillStyle=shades[id];
+      ctx.fillRect(0,0,w,h);
+    }
     const {trees,patches}=scenery[id];
-    const roads=map.roads.map(road=>paintedRoad(road,id));
-    for (const [i,{x,y,w:width}] of trees.entries()) {
-      const shade=ctx.createRadialGradient(x+14,y+9,5,x+14,y+9,width*.82);
-      shade.addColorStop(0,'#2d654e49');
-      shade.addColorStop(.55,'#48674420');
-      shade.addColorStop(1,'#48674400');
+    for (const {x,y,w:width} of trees) {
+      const shade=ctx.createRadialGradient(x+21,y+11,4,x+21,y+11,width*.73);
+      shade.addColorStop(0,'#274c494f');
+      shade.addColorStop(.46,'#375b5540');
+      shade.addColorStop(1,'#375b5500');
       ctx.fillStyle=shade;
-      ctx.fillRect(x-width,y-width,width*2.3,width*2.25);
-      if (i%3===0) {
-        const light=ctx.createRadialGradient(x-42,y-8,7,x-42,y-8,width);
-        light.addColorStop(0,'#fff9b84a');
-        light.addColorStop(1,'#fff1ad00');
-        ctx.fillStyle=light;
-        ctx.fillRect(x-width*1.5,y-width*1.2,width*2.5,width*2.4);
-      }
+      ctx.fillRect(x-width*.65,y-width*.61,width*1.7,width*1.5);
     }
     for (const {x,y,w:width} of patches) {
-      const stain=ctx.createRadialGradient(x,y,0,x,y,width*.76);
-      stain.addColorStop(0,'#48795320');
-      stain.addColorStop(1,'#45614700');
-      ctx.fillStyle=stain;
+      const shade=ctx.createRadialGradient(x+3,y,0,x+3,y,width*.66);
+      shade.addColorStop(0,'#485b4833');
+      shade.addColorStop(1,'#485b4800');
+      ctx.fillStyle=shade;
       ctx.fillRect(x-width,y-width,width*2,width*2);
     }
-    for (const [expand,color] of [[14,'#dfdc912b'],[8,'#e0c78760'],[3,'#c3a8747c'],[0,null]]) {
-      ctx.beginPath();
-      roads.forEach((road,i)=>pathShape(ctx,road,i,expand));
-      paint(color?null:path,color??'#d8b980');
-      ctx.fill();
-    }
-    ctx.save();
-    ctx.beginPath();
-    roads.forEach((road,i)=>pathShape(ctx,road,i,0));
-    ctx.clip();
-    for (let i=0;i<800;i++) {
-      const x=noise(i,91)*w,y=noise(i+19,23)*h,r=1+noise(i+6,29)*2.6;
-      ctx.fillStyle=noise(i,8)>.56?'#8a6c4f2c':'#fff7d879';
-      ctx.beginPath();
-      ctx.ellipse(x,y,r,r*.51,noise(i,77)*Math.PI,0,Math.PI*2);
-      ctx.fill();
-    }
-    ctx.restore();
-    if (map.water) {
-      const [x,y,rw,rh]=rect(map.water);
-      ctx.fillStyle='#cbb182';
-      ctx.fillRect(x-13,y,rw+26,rh);
-      ctx.fillStyle='#f9edc6';
-      ctx.fillRect(x-5,y,rw+10,rh);
-      paint(water,'#429995');
-      ctx.fillRect(x,y,rw,rh);
-      for (const [index,edge] of [x,x+rw].entries()) {
-        const north=y+map.bridge[1]*TILE;
-        const south=y+(map.bridge[3]+1)*TILE;
-        for (const [from,to] of [[y,north],[south,y+rh]]) {
-          const length=(to-from)/3;
-          for (let i=0;i<3;i++) {
-            const bank=banks[index*4+((i+(from===y?0:1))%4)];
-            if (bank) ctx.drawImage(bank,edge-(index?29:17),from+i*length,46,length+1);
-          }
-        }
-      }
-      for (let row=0;row<h;row+=13) {
-        const delta=Math.sin(row*.052)*3.5;
-        ctx.strokeStyle=row%2?'#e2f3c695':'#32808a80';
-        ctx.lineWidth=1.4;
-        for (const bank of [x+22,x+rw-22]) {
-          ctx.beginPath();
-          ctx.moveTo(bank+delta,row);
-          ctx.quadraticCurveTo(bank+delta+4,row+5,bank+delta,row+11);
-          ctx.stroke();
-        }
-      }
-    }
-    for (let i=0;i<7;i++) {
-      const x=noise(i+9,id.length)*w,y=noise(i+63,id.charCodeAt(0))*h,r=95+noise(i,18)*195;
-      const light=ctx.createRadialGradient(x,y,0,x,y,r);
-      light.addColorStop(0,i%2?'#fff6ab36':'#fffde747');
-      light.addColorStop(.48,'#fff2b321');
-      light.addColorStop(1,'#fff4ab00');
-      ctx.fillStyle=light;
-      ctx.fillRect(x-r,y-r,r*2,r*2);
-    }
-    this.grounds.set(id,{image,version});
+    if (plate) this.grounds.set(id,image);
     return image;
   }
   label(text,x,y,{fill=cream,size=14,background=ink,weight=600}={}) {
@@ -282,7 +216,7 @@ export class Renderer {
     const id=player.mapId,map=maps[id], c=this.ctx,reduced=state.settings.reduced;
     const animation=reduced?0:frameTime;
     c.clearRect(0,0,camera.width,camera.height);
-    c.fillStyle='#416f60';
+    c.fillStyle='#3c6660';
     c.fillRect(0,0,camera.width,camera.height);
     c.save();
     c.translate(-Math.round(camera.x),-Math.round(camera.y));
@@ -561,11 +495,11 @@ export class Renderer {
     for (const exit of m.exits) {
       const to=destination(player.mapId,exit), locked=state.chapter<exit.chapter;
       const glyph={east:'→',west:'←',north:'↑',south:'↓'}[exit.side];
-      const icon={villageNorth:'youngBlossom',villageEast:'board',riverEast:'youngBlossom',farmEast:'board'}[exit.id];
-      if (icon) {
-        const sx=to.x+(exit.side==='east'?-32:exit.side==='north'?-53:30);
-        const sy=to.y+(exit.side==='north'?70:83);
-        this.sprite(icon,sx,sy,icon==='board'?32:51,icon==='board'?49:71,locked?.73:1);
+      const landmark=exitLandmarks[exit.id];
+      if (landmark) {
+        const {art,dx,dy,w,h}=landmark;
+        this.shadow(to.x+dx,to.y+dy,w,.16);
+        this.sprite(art,to.x+dx,to.y+dy,w,h,locked ? .78 : 1);
       }
       this.label(exit.name+' '+(locked?'◆':glyph),to.x+(exit.side==='west'?45:exit.side==='east'?-45:0),
         to.y+(exit.side==='north'?43:exit.side==='south'?-24:-22),{size:13,background:locked?'#5b5e55':'#3c614d'});
