@@ -1,19 +1,18 @@
-import {Renderer} from './render.js?v=bba021223772';
-import {noise} from './scenery.js?v=bba021223772';
-import {strideLength} from './avatar-motion.js?v=bba021223772';
-import {TILE} from './content.js?v=bba021223772';
-import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=bba021223772';
-import {IslandTerrain, paint, oval} from './island-terrain.js?v=bba021223772';
-import {breeze,brushBend} from './island-breeze.js?v=bba021223772';
-import {IslandWater} from './island-water.js?v=bba021223772';
-import {goods,phase,HOUR} from './island-state.js?v=bba021223772';
+import {Renderer} from './render.js?v=aee7a0551ade';
+import {noise} from './scenery.js?v=aee7a0551ade';
+import {farmerFrame,castRelease,stride} from './island-farmer.js?v=aee7a0551ade';
+import {TILE} from './content.js?v=aee7a0551ade';
+import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=aee7a0551ade';
+import {IslandTerrain, paint, oval} from './island-terrain.js?v=aee7a0551ade';
+import {breeze,brushBend} from './island-breeze.js?v=aee7a0551ade';
+import {IslandWater} from './island-water.js?v=aee7a0551ade';
+import {goods,phase,HOUR} from './island-state.js?v=aee7a0551ade';
 
-export const islandArt=('island-cabin island-grass-texture island-trail-texture island-sand-texture island-walk-diagonal island-farm-action island-hand-actions island-cabin-wake island-wheat-harvest island-tool-actions house shop mira south north east west willow-walk0 wheat carrot strawberry pumpkin '+
+export const islandArt=('island-cabin island-grass-texture island-trail-texture island-sand-texture island-farmer-walk island-farmer-field island-farmer-water island-farmer-fishing island-farmer-shears island-farmer-wheat island-farmer-hands island-cabin-wake house shop mira wheat carrot strawberry pumpkin '+
   'wheat0 wheat1 wheat2 carrot0 carrot1 carrot2 strawberry0 strawberry1 strawberry2 pumpkin0 pumpkin1 pumpkin2 '+
   'island-jetty island-reeds island-lilies island-driftwood island-signpost island-market-display soil wet seed can bag board berry bread bramble dreamOak dreamWillow dreamCherry alder peachTree hydrangea '+
   'dreamGrass dreamGrassAlt clover poppies lupines buttercups mintFescue freshFern mossRock creekPebbles bridge reed fence '+
   'island-sandfish island-minnow island-goldfish island-tidefish island-shore-crab island-sea-bean island-sea-bean-seed island-seed-basket shrub bird bee wood sunnyfish stripefin pebblefish wheatSeed carrotSeed strawberrySeed pumpkinSeed rod shears').split(' ');
-const look={hair:0,skin:1,shirt:0};
 const scale=point=>point.map(n=>n*TILE);
 function visibleWorld(view) {
   return (x,y,pad=80)=>x>=view.x-pad&&x<=view.x+view.width+pad&&y>=view.y-pad&&y<=view.y+view.height+pad;
@@ -139,29 +138,17 @@ export class IslandRenderer extends Renderer {
     const {x,y,facing}=s.player;
     queue.push({y,draw:()=>{
       this.shadow(x,y,36);
-      const effect=app.effect&&s.age<app.effect.until?app.effect:null;
-      const action=effect?.effect, progress=effect?1-(effect.until-s.age)/650:0;
-      const toolPose={water:0,cast:progress<.39?1:2,reel:2,clear:3};
-      const holdingTool=Object.hasOwn(toolPose,action)?toolPose[action]:cast?2:null;
-      const handPose={plant:0,harvest:effect?.crop==='carrot'?1:null,eat:2,coin:3}[action]??null;
-      const moving=app.moving&&!s.settings.reduced;
-      if (!moving&&!s.settings.reduced&&action==='harvest'&&effect.crop==='wheat') {
-        this.toolFarmer(x,y,facing,Math.min(3,Math.floor(progress*4)),progress,'island-wheat-harvest');
-      } else if (!moving&&!s.settings.reduced&&handPose!==null&&progress>.16&&progress<.88) {
-        this.toolFarmer(x,y,facing,handPose,progress,'island-hand-actions');
-      } else if (moving || holdingTool===null || s.settings.reduced) {
-        const gesture=action&&!s.settings.reduced&&['plant','harvest','collect'].includes(action)?progress:null;
-        this.farmer(x,y,facing,moving,app.distance,moving?null:gesture);
-      } else {
-        this.toolFarmer(x,y,facing,holdingTool,progress);
-      }
+      const pose=farmerFrame({facing,moving:app.moving,distance:app.distance,age:s.age,time:t,
+        cast,effect:app.effect,reduced:s.settings.reduced});
+      this.drawFarmer(x,y,pose);
     }});
     queue.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
     if (app.effect && s.age<app.effect.until && app.effect.target && !['confirm','quest'].includes(app.effect.effect)) {
-      this.feedback({target:app.effect.target,until:app.effect.until,kind:app.effect.effect},s.age,s.settings.reduced);
+      if (app.effect.effect==='water') this.pour(app.effect,s,t);
+      else this.feedback({target:app.effect.target,until:app.effect.until,kind:app.effect.effect},s.age,s.settings.reduced);
     }
     if (app.effect?.target?.type==='discover' && app.effect.until>s.age && t) {
-      const {target,until}=app.effect, p=1-(until-s.age)/650;
+      const {target,until}=app.effect, p=1-(until-s.age)/(app.effect.duration??650);
       if (target.id==='flower-clearing') {
         this.sprite('bee',target.x+Math.sin(p*6.28)*29,target.y-17-p*37,18,18,1-p*.58);
       }
@@ -174,13 +161,23 @@ export class IslandRenderer extends Renderer {
     if (cast) this.drawCast(cast,s,t);
     const reward=app.effect;
     if (reward?.item && reward.target && s.age<reward.until) {
-      const k=s.settings.reduced?1:1-(reward.until-s.age)/650;
+      const k=s.settings.reduced?1:1-(reward.until-s.age)/reward.duration;
       const [x,y]=scale(reward.target.float.map(n=>n+.5));
       const progress=1-Math.pow(1-k,2);
       this.sprite(goods[reward.item].art??reward.item,x+(s.player.x-x)*progress,
         y+(s.player.y-y)*progress-37-Math.sin(Math.PI*progress)*60,37);
     }
-    if (focus && !cast && !app.dialog.open) {
+    if (reward?.crop && reward.target && t && reward.until>s.age && reward.crop!=='wheat') {
+      const progress=1-(reward.until-s.age)/reward.duration;
+      if (progress>.33) {
+        const k=(progress-.33)/.67;
+        const target=reward.target;
+        this.sprite(goods[reward.crop].art??reward.crop,target.x+(s.player.x-target.x)*k,
+          target.y+(s.player.y-target.y)*k-37*Math.sin(k*Math.PI),22,25,Math.min(1,(1-k)*5));
+      }
+    }
+    const showingAction=app.effect?.target?.id===focus?.id&&app.effect?.until>s.age;
+    if (focus && !cast && !app.dialog.open && !showingAction) {
       const home=focus.type==='home'&&s.time<HOUR*14&&s.energy>0;
       if (!home) this.label(app.label(focus),focus.x,focus.y-46,{size:14});
     }
@@ -197,8 +194,8 @@ export class IslandRenderer extends Renderer {
     const tall=height*.245;
     this.shadow(x,y-3,tall*.59);
     if (exit) {
-      const avatar=this.walkAvatar('east',look,exit*145);
-      this.sprite('east',x,y,tall*.68,tall,1,false,avatar);
+      const pose=farmerFrame({facing:'east',moving:true,distance:exit*145%stride});
+      this.drawFarmer(x,y,pose,tall/132);
     } else {
       const image=this.art.get('island-cabin-wake');
       const col=app.s.settings.reduced?3:Math.min(3,Math.floor(elapsed/170));
@@ -263,39 +260,27 @@ export class IslandRenderer extends Renderer {
     c.beginPath();c.moveTo(12,0);c.lineTo(-8,-9);c.lineTo(-8,9);c.closePath();c.fill();c.stroke();
     c.restore();
   }
-  farmer(x,y,facing,moving,distance,action) {
-    const diagonal=facing.length>5, left=facing.endsWith('west');
-    const row=facing.startsWith('north')?2:diagonal||facing==='south'?1:0;
-    if (action!==null) {
-      const col=action<.23?0:action<.7?1:2;
-      this.farmerCell('island-farm-action',col,row,x,y,left);
-      return;
-    }
-    if (diagonal) {
-      if (moving) this.farmerCell('island-walk-diagonal',Math.floor(distance/strideLength*4)%4,row===2?1:0,x,y,left);
-      else this.farmerCell('island-farm-action',0,row,x,y,left);
-      return;
-    }
-    const avatar=moving?this.walkAvatar(facing,look,distance):this.avatar(facing,look);
-    this.sprite(facing,x,y,53,59,1,false,avatar);
-  }
-  toolFarmer(x,y,facing,col,progress,id='island-tool-actions') {
-    const c=this.ctx, sheet=this.art.get(id);
-    const row=facing.startsWith('north')?2:facing.length>5||facing==='south'?1:0;
-    const recoil=Math.sin(Math.PI*progress)*(col===2?.09:.045);
-    c.save();c.translate(x,y);
-    if (facing.endsWith('west')) c.scale(-1,1);
-    c.rotate(recoil);
-    c.drawImage(sheet,col*192,row*160,192,160,-43,-75,96,80);
-    c.restore();
-  }
-  farmerCell(id,col,row,x,y,left) {
-    const c=this.ctx, sheet=this.art.get(id);
+  drawFarmer(x,y,pose,scale=.52) {
+    const {id,col,row,flip,stretch,shift}=pose;
+    const c=this.ctx, sprite=this.art.get(id);
     c.save();
-    c.translate(x,y);
-    if (left) c.scale(-1,1);
-    c.drawImage(sheet,col*128,row*128,128,128,-32,-60,64,64);
+    c.translate(x,y);c.scale(flip?-scale:scale,scale*stretch);
+    c.drawImage(sprite,col*160,row*160,160,160,-76+shift,-150,160,160);
     c.restore();
+  }
+  pour(effect,s,time) {
+    if (!time) return;
+    const c=this.ctx, p=1-(effect.until-s.age)/effect.duration;
+    if (p<.24||p>.85) return;
+    const {player}=s, {target}=effect, sign=player.facing.endsWith('west')?-1:1;
+    const sx=player.x+sign*31, sy=player.y-17;
+    for (let i=0;i<7;i++) {
+      const k=(p*3.6+i/7)%1;
+      const x=sx+(target.x-sx)*k+Math.sin(i*4.7)*k*6;
+      const y=sy+(target.y+8-sy)*k*k;
+      c.fillStyle='rgba(211,249,250,'+(.35+(1-k)*.55)+')';
+      c.beginPath();c.ellipse(x,y,1.4,2.8,sign*.26,0,Math.PI*2);c.fill();
+    }
   }
   windPlant(plant,time,alpha=1,touch=0) {
     const {id,x,y,w,kind,flip}=plant;
@@ -331,8 +316,11 @@ export class IslandRenderer extends Renderer {
   drawCast(cast,s,t) {
     const c=this.ctx, [endX,endY]=scale(markers.find(m=>m.id===cast.target).float.map(n=>n+.5));
     const dir=s.player.facing.endsWith('west')?-1:1;
-    const startX=s.player.x+dir*20, startY=s.player.y-34;
-    const flight=t?Math.min(1,(s.age-cast.started)/430):1;
+    const elapsed=s.age-cast.started;
+    if (t&&elapsed<castRelease) return;
+    const launch=t&&elapsed<castRelease+190;
+    const startX=s.player.x+dir*(launch?44:41), startY=s.player.y-(launch?48:39);
+    const flight=t?Math.min(1,(elapsed-castRelease)/280):1;
     const x=startX+(endX-startX)*flight;
     const y=startY+(endY-startY)*flight-Math.sin(Math.PI*flight)*43;
     const bite=s.age>=cast.bite, bob=t&&flight===1?Math.sin(t/190)*(bite?4:1.5):0;

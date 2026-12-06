@@ -1,4 +1,4 @@
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=5789130d45d5';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=aee7a0551ade';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -169,7 +169,7 @@ export function interact(s,id,crop) {
       bed.ready=s.age+(!s.grown[bed.crop]&&crops[bed.crop].first||crops[bed.crop].ms);
       s.grown[bed.crop]=true;
       s.watered=true;
-      return ok('Watered. The leaves will grow while you explore.','water');
+      return ok('Watered!','water');
     }
     if (current==='growing') return no('The leaves are still growing.');
     if (!space(s,bed.crop,2)) return full();

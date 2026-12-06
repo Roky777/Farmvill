@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {statSync} from 'node:fs';
 import {artFile} from '../src/willow/art.js';
 import {islandArt} from '../src/willow/island-render.js';
+import {farmerFrame,farmerHeading,stride,castRelease,visualDuration} from '../src/willow/island-farmer.js';
 import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,trails,WALK_SPEED} from '../src/willow/island-map.js';
 import {SAVE,HOUR,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat} from '../src/willow/island-state.js';
 
@@ -214,4 +215,29 @@ test('the first scene has every required PNG and stays within its 5 MB image bud
   const folder=new URL('../assets/willow/',import.meta.url);
   const bytes=islandArt.reduce((size,id)=>size+statSync(new URL(artFile(id)+'.png',folder)).size,0);
   assert.ok(bytes<5_000_000,'Opening PNG bytes: '+bytes);
+});
+
+test('farmer playback uses eight stride frames across the six headings',()=>{
+  const facings=['east','west','southeast','southwest','northeast','northwest'];
+  const sample={moving:true,time:10};
+  for (const [index,facing] of facings.entries()) {
+    const poses=Array.from({length:8},(_,frame)=>farmerFrame({...sample,facing,distance:(frame+.5)*stride/8}));
+    assert.deepEqual(poses.map(pose=>pose.col),[0,1,2,3,4,5,6,7]);
+    assert.ok(poses.every(pose=>pose.row===Math.floor(index/2)&&pose.flip===(index%2===1)));
+  }
+  assert.equal(farmerHeading(0,-1,'west'),'northwest');
+  assert.equal(farmerHeading(0,1,'east'),'southeast');
+  assert.equal(farmerHeading(.2,-1,'northwest'),'northeast');
+});
+
+test('fishing releases after wind-up and reduced motion keeps a neutral stance',()=>{
+  const pose=(age,extra={})=>farmerFrame({facing:'southwest',time:age,age,cast:{started:0},...extra});
+  assert.equal(pose(castRelease-1).col,0);
+  assert.equal(pose(castRelease+1).col,1);
+  assert.equal(pose(castRelease+250).col,2);
+  assert.equal(pose(castRelease+1,{reduced:true}).id,'island-farmer-field');
+  const duration=visualDuration('water');
+  const water=effect=>farmerFrame({facing:'west',age:500,time:500,effect});
+  assert.equal(water({effect:'water',until:duration}).col,2);
+  assert.equal(water({effect:'water',until:499}).col,0);
 });

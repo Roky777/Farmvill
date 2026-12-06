@@ -85,3 +85,9 @@ The following transparent PNGs were generated with the built-in image tool and p
 `island-first-light.mp3` is an original synthesized plucked score for the island. `island-shore.mp3` is a separate soft surf and water loop. The shoreline crossfades between them while inland areas add the existing nature layer.
 
 Island motion uses the existing PNG foliage. Gusts travel in world space, and the lower part of each tree stays fixed. Tall grass bends away from the farmer as they pass. The water has separate pond, river and shore motion, clipped to the map's water surfaces. Reduced Motion holds foliage, lilies, foam and glints still while retaining the fishing bite cue.
+
+## Unified farmer playback
+
+The `island-farmer-*.png` sheets use 160 × 160 cells and share a ground anchor at (76, 150). The rows are profile, front three-quarter and back three-quarter. Left directions mirror the corresponding row. Eight walk frames advance using actual ground distance. Brief action poses keep the same anchor, and enough movement interrupts the pose so input stays responsive.
+
+The built-in image tool used the existing farmer as a visual reference. The prompts requested an eight-phase walk with alternating contacts, a standing-to-crouch sequence for planting, a watering-can lift and pour, a fishing wind-up and cast followed by a hold and reel, closed-to-open-to-closed shears, and separate eating and coin gestures. The existing wheat harvest was repacked to the same grid. The fishing line leaves the rod after wind-up. Water droplets appear only during the pour.
