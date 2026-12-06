@@ -83,3 +83,5 @@ The following transparent PNGs were generated with the built-in image tool and p
 | `island-cabin-wake.png` | Four morning frames of the farmer stretching and waking before stepping outside. Match the farmer's proportions, straw hat, overalls and feet alignment. |
 
 `island-first-light.mp3` is an original synthesized plucked score for the island. `island-shore.mp3` is a separate soft surf and water loop. The shoreline crossfades between them while inland areas add the existing nature layer.
+
+Island motion uses the existing PNG foliage. Gusts travel in world space, and the lower part of each tree stays fixed. Tall grass bends away from the farmer as they pass. The water has separate pond, river and shore motion, clipped to the map's water surfaces. Reduced Motion holds foliage, lilies, foam and glints still while retaining the fishing bite cue.

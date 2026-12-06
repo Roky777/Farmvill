@@ -1,10 +1,12 @@
-import {Renderer} from './render.js?v=5789130d45d5';
-import {noise} from './scenery.js?v=5789130d45d5';
-import {strideLength} from './avatar-motion.js?v=5789130d45d5';
-import {TILE} from './content.js?v=5789130d45d5';
-import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=5789130d45d5';
-import {IslandTerrain, paint, oval} from './island-terrain.js?v=5789130d45d5';
-import {goods,phase,HOUR} from './island-state.js?v=5789130d45d5';
+import {Renderer} from './render.js?v=bba021223772';
+import {noise} from './scenery.js?v=bba021223772';
+import {strideLength} from './avatar-motion.js?v=bba021223772';
+import {TILE} from './content.js?v=bba021223772';
+import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=bba021223772';
+import {IslandTerrain, paint, oval} from './island-terrain.js?v=bba021223772';
+import {breeze,brushBend} from './island-breeze.js?v=bba021223772';
+import {IslandWater} from './island-water.js?v=bba021223772';
+import {goods,phase,HOUR} from './island-state.js?v=bba021223772';
 
 export const islandArt=('island-cabin island-grass-texture island-trail-texture island-sand-texture island-walk-diagonal island-farm-action island-hand-actions island-cabin-wake island-wheat-harvest island-tool-actions house shop mira south north east west willow-walk0 wheat carrot strawberry pumpkin '+
   'wheat0 wheat1 wheat2 carrot0 carrot1 carrot2 strawberry0 strawberry1 strawberry2 pumpkin0 pumpkin1 pumpkin2 '+
@@ -20,7 +22,7 @@ export class IslandRenderer extends Renderer {
   constructor(canvas,art) {
     super(canvas,art);
     this.terrain=new IslandTerrain(art);
-    this.pondEffects=markers.filter(m=>m.type==='fish');
+    this.water=new IslandWater(this.terrain);
   }
   drawIsland(app,time) {
     const {ctx:c}=this, {s,view,focus,cast}=app;
@@ -38,7 +40,7 @@ export class IslandRenderer extends Renderer {
     c.save();c.translate(-view.x,-view.y);
     const tiles=this.terrain.prepare(view), visible=visibleWorld(view);
     for (const tile of tiles) c.drawImage(tile.image,tile.x,tile.y);
-    this.waterMotion(t,visible,tiles);
+    this.water.draw(c,view,t,tiles,(...args)=>this.sprite(...args),cast?.target);
     const [lx,,rx,bottom]=jetty, jx=(lx+rx)*TILE/2,jy=(bottom+.48)*TILE;
     if (visible(jx,jy)) this.sprite('island-jetty',jx,jy,89,114);
     const open=openRegion(s.flags);
@@ -56,8 +58,8 @@ export class IslandRenderer extends Renderer {
           const step=t?Math.sin(t/980+p.phase)*11:0;
           this.sprite('island-shore-crab',p.x+step,p.y,p.w,p.w,1,step<0);
         } else {
-          const brush=app.moving && p.kind==='grass' && Math.hypot(p.x-s.player.x,p.y-s.player.y)<33;
-          this.foliage(p,p.kind==='rock'?0:brush&&t?t+120: t,hidden?.61:overhead?.40:1);
+          const touch=p.kind==='grass'?brushBend(s.player,p,app.moving):0;
+          this.windPlant(p,p.kind==='rock'?0:t,hidden?.61:overhead?.40:1,touch);
         }
       }});
     }
@@ -93,7 +95,7 @@ export class IslandRenderer extends Renderer {
       const [x,y]=scale([tx,ty]);
       if (visible(x,y) && regionAt(x,y)<=open) queue.push({y,draw:()=>{
         const swayed=t&&id==='island-reeds';
-        if (swayed) this.foliage({x,y,id,w,kind:'grass',phase:tx,flip:ty%1>.5},t);
+        if (swayed) this.windPlant({x,y,id,w,kind:'grass',phase:tx,flip:ty%1>.5},t);
         else this.sprite(id,x,y,w);
       }});
     }
@@ -295,25 +297,36 @@ export class IslandRenderer extends Renderer {
     c.drawImage(sheet,col*128,row*128,128,128,-32,-60,64,64);
     c.restore();
   }
-  waterMotion(t,visible,tiles) {
-    const c=this.ctx;
-    for (const tile of tiles) for (const {x,y,len,phase} of tile.ripples) {
-      if (!visible(x,y,24)) continue;
-      const p=(t/3100+phase)%1;
-      oval(c,x+p*13,y+Math.sin(p*6.28)*2,len,1.25,'rgba(230,255,225,'+(.14+Math.sin(p*Math.PI)*.32)+')');
+  windPlant(plant,time,alpha=1,touch=0) {
+    const {id,x,y,w,kind,flip}=plant;
+    const img=this.art.get(id);
+    if (!img) return;
+    if (!time) {
+      this.sprite(id,x,y,w,Infinity,alpha,flip,img);
+      return;
     }
-    for (const m of this.pondEffects) {
-      const [x,y]=scale(m.float.map(n=>n+.5));
-      if (['pond-fish','lily-fish','fern-fish'].includes(m.id)) for (const [dx,dy] of [[-162,52],[-94,120],[120,57],[211,134],[282,226]]) {
-        if (!visible(x+dx,y+dy)) continue;
-        const lift=t?Math.sin(t/985+dx)*2:0;
-        this.sprite('island-lilies',x+dx,y+dy+lift,25+noise(dx,dy)*18,32,1,dx<0);
+    const c=this.ctx,h=w*img.height/img.width;
+    const bend=breeze(time,plant,kind)+touch;
+    const sign=flip?-1:1;
+    c.save();c.translate(x,y);c.scale(sign,1);c.globalAlpha=alpha;
+    if (kind==='tree') {
+      // The lower third holds still. The crown bends continuously across three bands.
+      const root=Math.floor(img.height*.64);
+      const shift=row=>sign*bend*w*.105*Math.max(0,1-row/root)**1.75;
+      const rows=[0,Math.floor(root*.36),Math.floor(root*.69),root,img.height];
+      for (let i=0;i<rows.length-1;i++) {
+        const a=rows[i],b=rows[i+1], top=a*h/img.height-h, size=(b-a)*h/img.height;
+        c.save();c.translate(shift(a),top);c.transform(1,0,(shift(b)-shift(a))/size,1,0,0);
+        const overlap=i<rows.length-2?.45:0;
+        c.drawImage(img,0,a,img.width,b-a,-w/2,0,w,size+overlap);
+        c.restore();
       }
-      if (!visible(x,y,20)) continue;
-      const p=(t/1600+noise(x,y))%1;
-      c.strokeStyle='rgba(229,255,231,'+(.45*(1-p))+')';
-      c.beginPath();c.ellipse(x,y,4+p*18,2+p*7,0,0,Math.PI*2);c.stroke();
+    } else {
+      const shear=kind==='grass'?.25:.105;
+      c.transform(1,0,-sign*bend*shear*w/h,1,0,0);
+      c.drawImage(img,-w/2,-h,w,h);
     }
+    c.restore();
   }
   drawCast(cast,s,t) {
     const c=this.ctx, [endX,endY]=scale(markers.find(m=>m.id===cast.target).float.map(n=>n+.5));

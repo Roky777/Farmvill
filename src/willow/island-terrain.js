@@ -1,7 +1,8 @@
-import {TILE} from './content.js?v=5789130d45d5';
-import {noise} from './scenery.js?v=5789130d45d5';
+import {TILE} from './content.js?v=bba021223772';
+import {waterBody} from './island-water.js?v=bba021223772';
+import {noise} from './scenery.js?v=bba021223772';
 import {outline, regions, waters, crossing, sand, trails, buildings, markers, signs, yards, clearings,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=5789130d45d5';
+  contains, isSand, isWater, regionAt} from './island-map.js?v=bba021223772';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 160;
@@ -129,9 +130,9 @@ function foliageAt(cx,cy) {
     const a=noise(cx*164+i,cy*143+7), b=noise(cy*191-i,cx*97+41);
     const px=(cx+a)*CHUNK, py=(cy+b)*CHUNK;
     const x=px/TILE, y=py/TILE;
-    const land=contains(x,y,outline), water=isWater(x,y);
-    if (!land||water) {
-      if (i<34) ripples.push({x:px,y:py,len:6+a*12,phase:b});
+    const body=waterBody(px,py);
+    if (body!==null) {
+      if (i<(body<0?29:56)) ripples.push({x:px,y:py,len:9+a*18,phase:b,body});
       continue;
     }
     const nearMarker=localFeatures.some(([fx,fy])=>Math.hypot(fx-x,fy-y)<2.1);
@@ -142,8 +143,9 @@ function foliageAt(cx,cy) {
     if (!beach && insideClearing(x,y) && chance>.27) continue;
     const kind=beach?(chance<.018?'crab':'rock'):chance<.62?'grass':chance<.89?'flower':'rock';
     const choices=appearance[kind]??['shorecrab'], index=Math.floor(noise(py,i)*choices.length);
-    result.push({x:px,y:py,id:choices[index],kind,region:regionAt(px,py),
-      w:12+noise(i,py)*24,phase:b*6.28,flip:a>.5});
+    const tall=kind==='grass'&&grove>.47&&chance<.39;
+    result.push({x:px,y:py,id:tall?'dreamGrass':choices[index],kind,region:regionAt(px,py),
+      w:(tall?27:12)+noise(i,py)*(tall?30:24),phase:b*6.28,flip:a>.5});
   }
   return {plants:result,ripples};
 }
@@ -231,8 +233,14 @@ export class IslandTerrain {
       for (const path of this.trails) paint(c,path,'#ebce93');
       c.restore();
     }
-    for (const path of this.waters) {
-      paint(c,path,'#59aeb9',14,'#679b71');paint(c,path,null,7,'#98c79c');
+    for (const [index,path] of this.waters.entries()) {
+      const river=waters[index].type==='river';
+      paint(c,path,river?'#468fa2':'#4c9ca9',15,'#628f6c');
+      c.save();c.clip(path);
+      paint(c,path,null,44,river?'#5bb6b4':'#66bfba');
+      paint(c,path,null,21,river?'#78cabc':'#85cfc0');
+      paint(c,path,null,6,'#a4d5ad');
+      c.restore();
     }
     c.restore();
     const [a,b,d,e]=crossing.map(n=>n*TILE), bridge=this.art.get('bridge');
