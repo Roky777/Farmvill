@@ -1,4 +1,4 @@
-import {markerById, canInteract, start, walkable, openRegion} from './island-map.js?v=543c0d908562';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=127b04d7071c';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -29,7 +29,7 @@ for (const [id,crop] of Object.entries(crops)) {
 export const cropRegion={wheat:0,carrot:0,strawberry:1,pumpkin:2,seaBean:3};
 export const tools=['seed','can','rod','shears'];
 export function newIsland() {
-  return {version:1,wake:true,player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
+  return {version:1,mapRevision:MAP_REVISION,wake:true,player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
     bag:{wheatSeed:1,carrotSeed:1},beds:{},grown:{},flags:{},catches:{},buckets:{},berries:{},
     sold:false,watered:false,harvested:false,breadDay:0,seed:'wheat',tools:[...tools],
     settings:{music:.26,effects:.48,reduced:false,assist:false}};
@@ -58,8 +58,9 @@ export function readIsland(storage) {
         !Array.isArray(s.tools) || s.tools.length!==tools.length || !tools.every(tool=>s.tools.includes(tool)) ||
         !s.settings || !['music','effects'].every(id=>nonnegative(s.settings[id])&&s.settings[id]<=1) ||
         !['reduced','assist'].every(id=>typeof s.settings[id]==='boolean')) return newIsland();
-    if (!walkable(s.player.x,s.player.y,s.flags) ||
-        !facings.includes(s.player.facing)) s.player=newIsland().player;
+    if (s.mapRevision!==MAP_REVISION || !walkable(s.player.x,s.player.y,s.flags) ||
+        !facings.includes(s.player.facing)) s.player={...start,facing:'south'};
+    s.mapRevision=MAP_REVISION;
     if (s.time>=FAINT) sleep(s,true);
     return s;
   } catch { return newIsland(); }
@@ -104,9 +105,9 @@ export function castAt(s,id) {
   const m=markerById[id];
   if (s.wake || s.time>=MIDNIGHT || m?.type!=='fish' || !canInteract(s.player,m,s.flags) ||
       s.buckets[id] || s.energy<3) return null;
-  const first=id==='cove-fish' && !s.catches[id];
+  const first=['pond-fish','cove-fish'].includes(id) && !s.catches[id];
   const bite=s.age+(first?2000:1500+(s.catches[id]??0)*713%2001);
-  return {target:id,bite,end:first||s.settings.assist?Infinity:bite+5000};
+  return {target:id,started:s.age,bite,end:first||s.settings.assist?Infinity:bite+5000};
 }
 export function reel(s,cast) {
   if (!cast || s.wake || s.time>=MIDNIGHT) return no('It’s time to go home.');
@@ -119,7 +120,7 @@ export function reel(s,cast) {
   s.catches[m.id]=index+1;
   if (space(s,item)) {
     change(s,item,1);
-    return ok('Caught a '+goods[item].name.toLowerCase()+'!','reel');
+    return {...ok('Caught a '+goods[item].name.toLowerCase()+'!','reel'),item};
   }
   s.buckets[m.id]=item;
   return ok('Your catch is safe in the bucket.','reel');

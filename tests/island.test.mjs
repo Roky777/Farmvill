@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {markers,markerById,start,walkable,available,openRegion,regionAt,contains,outline,isWater} from '../src/willow/island-map.js';
+import {markers,markerById,start,walkable,available,openRegion,regionAt,contains,outline,isWater,trails,WALK_SPEED} from '../src/willow/island-map.js';
 import {SAVE,HOUR,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat} from '../src/willow/island-state.js';
 
 const island=()=>({...newIsland(),wake:false});
@@ -8,11 +8,11 @@ const at=(s,id)=>Object.assign(s.player,{x:markerById[id].x,y:markerById[id].y})
 
 function reachable(flags) {
   const queue=[[start.x,start.y,0]], distances=new Map([[start.x+','+start.y,0]]);
-  for (const [x,y,steps] of queue) for (const [dx,dy] of [[0,8],[8,0],[0,-8],[-8,0]]) {
+  for (const [x,y,steps] of queue) for (const [dx,dy] of [[0,32],[32,0],[0,-32],[-32,0]]) {
     const next=[x+dx,y+dy], key=next.join(',');
     if (!distances.has(key)&&walkable(...next,flags)) {
-      distances.set(key,steps+8);
-      queue.push([...next,steps+8]);
+      distances.set(key,steps+32);
+      queue.push([...next,steps+32]);
     }
   }
   return distances;
@@ -32,8 +32,15 @@ test('starter cove contains the first loop and future landmarks are accessible o
       }
     }
     if (!step) {
-      const beach=markerById['cove-fish'], distance=distances.get(beach.x+','+beach.y);
-      assert.ok(distance/112>=2 && distance/112<=5);
+      for (const id of ['wheat-bed','carrot-bed','pond-fish','mira-shop']) {
+        const {x,y}=markerById[id];
+        assert.ok(distances.get(x+','+y)/WALK_SPEED<20,id);
+      }
+      for (const id of ['cove-fish','lily-fish','far-field']) {
+        const {x,y}=markerById[id];
+        assert.ok(Math.hypot(x-start.x,y-start.y)/WALK_SPEED>=30,id);
+        assert.ok(distances.has(x+','+y),id);
+      }
     }
     if (gates[step]) flags[gates[step]]=true;
   }
@@ -138,4 +145,32 @@ test('region prices unlock nearby pockets and zero-coin seed recovery stays avai
   assert.equal(s.coins,44);
   at(s,'mira-shop');
   assert.ok(trade(s,'buy','seaBeanSeed').ok);
+});
+
+test('marked trails remain walkable end to end when their regions open',()=>{
+  const unlocked={'first-brush':true,'fern-path':true,'river-path':true,'shell-path':true};
+  for (const [index,trail] of trails.entries()) {
+    const flags=index<9?{}:unlocked;
+    let length=0;
+    for (let i=1;i<trail.length;i++) {
+      const [a,b]=trail[i-1], [x,y]=trail[i];
+      const steps=Math.ceil(Math.hypot(x-a,y-b)*2);
+      length+=Math.hypot(x-a,y-b)*32;
+      for (let step=0;step<=steps;step++) {
+        const t=step/steps;
+        assert.ok(walkable((a+t*(x-a))*32,(b+t*(y-b))*32,flags),[a,b,x,y,t].join(','));
+      }
+    }
+    if ([0,4,5].includes(index)) assert.ok(length/WALK_SPEED>=30 && length/WALK_SPEED<=60);
+  }
+});
+
+test('loading an earlier island save relocates the farmer and preserves progress',()=>{
+  const old={...island(),coins:19,flags:{'first-brush':true},player:{x:280,y:645,facing:'west'}};
+  delete old.mapRevision;
+  const loaded=readIsland({getItem:()=>JSON.stringify(old)});
+  assert.deepEqual(loaded.player,{...start,facing:'south'});
+  assert.deepEqual(loaded.bag,old.bag);
+  assert.deepEqual(loaded.flags,old.flags);
+  assert.equal(loaded.coins,19);
 });

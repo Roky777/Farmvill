@@ -1,66 +1,108 @@
-import {center, TILE} from './content.js?v=543c0d908562';
+import {center, TILE} from './content.js?v=127b04d7071c';
 
-export const outline = [[3,13],[4,8],[8,5],[12,3],[17,4],[22,2],[27,3],[31,3],[37,5],[39,8],
+export const ISLAND_WIDTH = 576;
+export const ISLAND_HEIGHT = 432;
+export const WALK_SPEED = 112;
+export const MAP_REVISION = 2;
+
+const worldScale = points => points.map(([x,y])=>[x*12,y*12]);
+export const outline = worldScale([[3,13],[4,8],[8,5],[12,3],[17,4],[22,2],[27,3],[31,3],[37,5],[39,8],
   [43,10],[44,14],[46,17],[44,21],[45,24],[41,27],[40,30],[35,32],[30,32],[26,35],[20,34],
-  [16,32],[12,32],[10,30],[6,29],[5,25],[2,23],[3,20],[1,17]];
+  [16,32],[12,32],[10,30],[6,29],[5,25],[2,23],[3,20],[1,17]]);
+const region = (name, color, points) => ({name,color,shape:worldScale(points)});
 export const regions = [
-  {name:'Starter Cove', shape:[[0,13],[6,13],[10,12],[15,13],[18,15],[21,19],[21,23],[19,26],[20,31],[18,36],[0,36]], color:'#a9d774'},
-  {name:'Fern Hollow', shape:[[0,0],[26,0],[26,9],[25,12],[22,15],[21,19],[18,15],[15,13],[10,12],[6,13],[0,13]], color:'#92c773'},
-  {name:'Willow River', shape:[[26,0],[48,0],[48,15],[40,16],[36,18],[30,18],[26,20],[24,23],[21,23],[21,19],[22,15],[25,12],[26,9]], color:'#92ce8a'},
-  {name:'Shell Beach', shape:[[48,15],[48,36],[18,36],[20,31],[19,26],[21,23],[24,23],[26,20],[30,18],[36,18],[40,16]], color:'#bcd881'},
+  region('Starter Cove','#a9d774',[[0,12],[6,11.5],[10,11.5],[15,13],[18,15],[21,19],[21,23],[19,26],[20,31],[18,36],[0,36]]),
+  region('Fern Hollow','#92c773',[[0,0],[26,0],[26,9],[25,12],[22,15],[21,19],[18,15],[15,13],[10,11.5],[6,11.5],[0,12]]),
+  region('Willow River','#92ce8a',[[26,0],[48,0],[48,15],[40,16],[36,18],[30,18],[26,20],[24,23],[21,23],[21,19],[22,15],[25,12],[26,9]]),
+  region('Shell Beach','#bcd881',[[48,15],[48,36],[18,36],[20,31],[19,26],[21,23],[24,23],[26,20],[30,18],[36,18],[40,16]]),
 ];
 
 export const waters = [
-  {shape:[[9,15],[11,14.3],[13,14.7],[14,16],[13.8,17.1],[12,18],[10,17.7],[8.9,16.7]], type:'pond'},
-  {shape:[[13,8],[14,6.5],[17,6],[19,7],[19,8.5],[17,10],[14.5,9.6]], type:'pond'},
-  {shape:[[34,3],[33,7],[31,10],[31,13],[33,16],[33.5,20],[31,23],[29,27],[29.8,31],[32,33],
-    [35,33],[32.7,29],[33,26],[36,22],[36.4,18],[35,14],[34,12],[34,10],[36,7],[37,4]], type:'river'},
-  {shape:[[36,25],[38,23.5],[40,24],[41,26],[39,27],[36.5,27]], type:'pond'},
+  {shape:[[111,263],[115,259],[120,258.5],[127,260],[133,263],[131,268],[127,270],[119,271],[113,268]],type:'pond'},
+  {shape:[[39,149],[48,145],[55,147],[62,150],[68,148],[76,154],[76,161],[70,166],[59,168],
+    [49,166],[41,161]], type:'pond'},
+  {shape:[[153,80],[166,71],[184,69],[204,75],[214,94],[202,106],[180,108],[161,98]], type:'pond'},
+  {shape:[[411,43],[407,67],[399,90],[388,111],[383,130],[383,149],[391,169],[405,195],[405,218],[395,239],
+    [372,265],[355,297],[352,317],[361,353],[376,391],[385,394],[371,353],[362,315],[366,296],[381,270],
+    [404,245],[416,220],[415,192],[401,164],[390,147],[390,131],[394,113],[407,92],[414,70],[419,43]],type:'river'},
+  {shape:[[442,303],[458,295],[477,297],[489,309],[481,326],[464,330],[446,324]], type:'pond'},
 ];
-export const crossing = [31,11,34.5,12.7];
+export const crossing = [381,142,393,144];
 export const sand = [
-  [[1,17],[4,19],[6,21],[5,23],[9,24],[11,27],[13,29],[17,30],[18,36],[0,36]],
-  [[41,20],[48,21],[48,36],[28,36],[32,31],[36,29],[39,27],[41,24]],
+  [[0,0],[0,432],[290,432],[214,375],[186,368],[162,372],[147,363],[131,346],[119,349],[112,339],
+    [85,337],[76,333],[69,311],[63,300],[61,294],[53,281],[40,271],[47,249],[36,229],[38,209],[26,197],
+    [39,167],[49,156],[51,133],[60,101],[56,79],[94,68],[132,45],[145,0]],
+  [[576,259],[576,432],[323,432],[353,385],[405,373],[434,367],[459,355],[474,342],[484,327],
+    [504,318],[508,298],[528,280],[525,256],[534,243],[549,246]],
 ];
+
 export const trails = [
-  [[8.5,20],[8,21],[6,22.7],[6.2,24.4],[8.1,27.2]],
-  [[8.5,20],[10.8,21],[13.5,21],[15.5,19.5],[17.4,19.3]],
-  [[8.5,20],[7,18.5],[8,17.2],[9.7,18.4],[12,19],[14,19],[15.5,19.5]],
-  [[8.1,27.2],[10.6,26.7],[12,25],[15.5,24],[17.4,24.7],[18,23],[17.4,19.3]],
-  [[15.5,19.5],[17.5,17.4],[17.5,15.5],[19,12],[17,10.6],[12,10.4]],
-  [[19,12],[22,11.5],[24.8,10],[27.5,10],[30.3,11.9],[35.5,11.9],[39,13.5]],
-  [[39,13.5],[40,16],[41,20],[39,22.7],[36,24],[35,28],[37,30]],
+  [[94.5,250.5],[99,250.5],[102,245],[103,237],[111,233],[122,232],[151,217],[180,204],[204,188]],
+  [[94,250],[103,254],[112,255],[119,257],[131,256],[143.5,254]],
+  [[111,233],[116,239],[117,248],[119,257]],
+  [[143.5,254],[157,264],[171,287],[191,301],[219,295]],
+  [[94,250],[93,264],[93,282],[102,303],[105,328],[113,345],[121,357]],
+  [[94,250],[88.5,250],[82,229],[77,202],[83,169],[80,155],[77,145],[66,142],[55,146]],
+  [[121,357],[139,340],[155,328],[176,317],[200,315],[219,295]],
+  [[204,188],[197,216],[208,236],[223,255],[221,276],[219,295]],
+  [[55,146],[71,144],[98,152],[117,168],[138,178],[159,181],[183,184],[204,188]],
+  [[204,188],[208,175],[202,154],[199,132],[187,110],[180.5,110.5]],
+  [[180.5,110.5],[206,112],[223,112],[247,117],[272,122],[298,113],[321,113],[346,127],[361,143],[387,143],[412,143],[438,152],[463,153]],
+  [[463,153],[472,176],[484,193],[477,225],[456,249],[448,267],[440,287],[437,316],[445,332],[452,336],[475,339]],
 ];
 export const buildings = [
-  {art:'house', rect:[6,16,10,19], width:168},
-  {art:'shop', rect:[14,22,16.8,24.1], width:128},
+  {art:'house',rect:[91.5,245.9,97.5,249],width:190},
+  {art:'shop',rect:[141,249.4,146,253],width:156},
 ];
-const marker = (id, type, tile, name, extra={}) => ({id,type,tile,name,...center(tile),...extra});
+export const signs = [
+  {tile:[98,251],label:'Garden ↗'},
+  {tile:[102,237],label:'Garden ↗'},
+  {tile:[106,252],label:'Starter Pond →'},
+  {tile:[133,256],label:'Mira’s Shop →'},
+  {tile:[95,264],label:'Beach ↓'},
+  {tile:[81,226],label:'Lily Pond ↖'},
+  {tile:[151,219],label:'Garden ↗'},
+  {tile:[104,307],label:'Beach ↓'},
+  {tile:[151,329],label:'Starter Cove ↗'},
+  {tile:[220,273],label:'Starter Cove ↙'},
+  {tile:[197,214],label:'Garden ↑'},
+  {tile:[117,168],label:'Lily Pond ↖'},
+  {tile:[242,117],label:'Willow River →'},
+  {tile:[477,224],label:'Shell Beach ↙'},
+];
+
+const marker = (id,type,tile,name,extra={}) => ({id,type,tile,name,...center(tile),...extra});
 export const markers = [
-  marker('cabin','home',[8,20],'Cabin'),
-  marker('wheat-bed','plot',[15,19],'Wheat bed',{crop:'wheat'}),
-  marker('carrot-bed','plot',[17,19],'Carrot bed',{crop:'carrot'}),
-  marker('cove-fish','fish',[8,27],'Starter beach',{float:[7.3,29.4],catches:['sunnyfish','sandfish']}),
-  marker('pond-fish','fish',[11,18],'Lily pond',{float:[11,16],catches:['minnow','goldfish']}),
-  marker('mira-shop','shop',[15,24],'Mira’s shop'),
-  marker('berry-cove','berry',[17,22],'Wild berries'),
-  marker('first-brush','clear',[19,18],'Open a new bed',{cost:8}),
-  marker('extra-bed','plot',[18,16],'New bed',{requires:'first-brush'}),
-  marker('fern-path','clear',[17,15],'Fern Hollow',{cost:24,requires:'first-brush'}),
-  marker('fern-fish','fish',[16,10],'Shaded pool',{float:[16,8],catches:['minnow','goldfish']}),
-  marker('berry-fern','berry',[12,10],'Wild berries'),
-  marker('strawberry-bed','plot',[14,11],'Strawberry bed',{crop:'strawberry'}),
-  marker('fallen-log','discover',[20,10],'Fallen log',{message:'A tiny beetle peeks out.'}),
-  marker('river-path','clear',[24,10],'Willow River',{cost:48}),
-  marker('river-fish','fish',[30,12],'Willow River',{float:[32.2,13.5],catches:['pebblefish','stripefin']}),
-  marker('pumpkin-bed','plot',[39,13],'Pumpkin bed',{crop:'pumpkin'}),
-  marker('shell-path','clear',[40,15],'Shell Beach',{cost:76}),
-  marker('shell-fish','fish',[39,28],'Tide pools',{float:[38,26],catches:['tidefish','shorecrab']}),
-  marker('shell-chime','discover',[37,30],'Shell chime',{message:'The shells chime in the sea breeze.'}),
-  marker('sea-bean-bed','plot',[35,28],'Sea bean bed',{crop:'seaBean'}),
+  marker('cabin','home',[94,250],'Cabin'),
+  marker('wheat-bed','plot',[111,233],'Wheat bed',{crop:'wheat'}),
+  marker('carrot-bed','plot',[114,234],'Carrot bed',{crop:'carrot'}),
+  marker('cove-fish','fish',[121,357],'Cove Beach',{float:[118,363],catches:['sunnyfish','sandfish']}),
+  marker('pond-fish','fish',[119,257],'Starter pond',{float:[119,260],catches:['sunnyfish','minnow','goldfish']}),
+  marker('lily-fish','fish',[55,146],'Lily pond',{float:[55,153],catches:['minnow','goldfish']}),
+  marker('mira-shop','shop',[143,253],'Mira’s shop'),
+  marker('far-field','plot',[204,187],'Meadow bed',{requires:'first-brush'}),
+  marker('berry-cove','berry',[173,319],'Wild berries'),
+  marker('berry-trail','berry',[126,231],'Wild berries'),
+  marker('berry-dune','berry',[103,326],'Wild berries'),
+  marker('first-brush','clear',[123,229],'Open a new bed',{cost:8}),
+  marker('extra-bed','plot',[125,228],'New bed',{requires:'first-brush'}),
+  marker('fern-path','clear',[203,175],'Fern Hollow',{cost:24,requires:'first-brush'}),
+  marker('fern-fish','fish',[180,110],'Shaded pool',{float:[182,105],catches:['minnow','goldfish']}),
+  marker('berry-fern','berry',[209,108],'Wild berries'),
+  marker('strawberry-bed','plot',[230,116],'Strawberry bed',{crop:'strawberry'}),
+  marker('fallen-log','discover',[112,306],'Fallen log',{message:'A tiny beetle peeks out.'}),
+  marker('flower-clearing','discover',[151,218],'Wildflowers',{art:'lupines',message:'A bee hums among the wildflowers.'}),
+  marker('shore-lookout','discover',[141,342],'Driftwood lookout',{message:'You can hear the waves from here.'}),
+  marker('river-path','clear',[295,114],'Willow River',{cost:48}),
+  marker('river-fish','fish',[382,151],'Willow River',{float:[387,151],catches:['pebblefish','stripefin']}),
+  marker('pumpkin-bed','plot',[463,153],'Pumpkin bed',{crop:'pumpkin'}),
+  marker('shell-path','clear',[482,189],'Shell Beach',{cost:76}),
+  marker('shell-fish','fish',[475,332],'Tide pools',{float:[476,324],catches:['tidefish','shorecrab']}),
+  marker('shell-chime','discover',[482,340],'Shell chime',{message:'The shells chime in the sea breeze.'}),
+  marker('sea-bean-bed','plot',[445,289],'Sea bean bed',{crop:'seaBean'}),
 ];
-export const markerById = Object.fromEntries(markers.map(m=>[m.id,m]));
-export const start = center([8,20]);
+export const markerById=Object.fromEntries(markers.map(m=>[m.id,m]));
+export const start=center(markerById.cabin.tile);
 
 export function contains(x,y,poly) {
   let inside=false;

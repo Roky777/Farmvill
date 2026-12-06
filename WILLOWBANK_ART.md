@@ -61,3 +61,5 @@ The built-in image generation tool created the island cabin and the new farmer s
 | `island-cabin.png` | Illustrate the inside of the reference farm cottage in a wide game cutaway. Show the mint bed, teal door and sunlight through a window overlooking the turquoise sea. Match the cottage's bold brown outlines and warm orange wood. |
 | `island-walk-diagonal.png` | Keep the reference farmer's straw hat, green shirt and cobalt overalls. Draw four walking phases each for front and back three-quarter views facing right, aligned on a transparent sheet. Mirror both rows in game for the left-facing views. |
 | `island-farm-action.png` | Draw three planted-foot phases for gardening against transparency in profile, front three-quarter and back three-quarter views. Leave hands free for the in-game tools. |
+
+The expanded map uses three PNG materials in the cached terrain sections. The built-in image generation prompt requested a flat overhead atlas of apple-green grass, warm packed earth and pale beach sand for a bright painterly farming game, with small low-contrast detail and even lighting. The atlas was cropped and blended into repeating grass, trail and sand textures.

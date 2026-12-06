@@ -4,7 +4,7 @@ Serve this directory over HTTP and open its root page. Run `npm start` and visit
 
 ## Play
 
-Wake up inside the cabin and go outside. Walk to the two garden beds to sow and water, or go downhill to the beach. Cast at the shore, wait for the splash and reel when prompted. Sell fish or crops to Mira and clear brambles to open the island's old paths. Wild berries and bread restore energy. Rest in the cabin when night falls.
+Wake up inside the cabin and go outside. Walk to the two garden beds to sow and water, or follow the signs to the starter pond. Cove Beach and Lily Pond are longer walks. Cast at the shore, wait for the splash and reel when prompted. Sell fish or crops to Mira and clear brambles to open the island's old paths. Wild berries and bread restore energy. Rest in the cabin when night falls.
 
 - **Touch** — drag anywhere on the left half of the play area to move. Tap the gold button to interact. Play in landscape.
 - **Keyboard** — arrows or WASD to move, E or Space to interact, I to open the bag. Press 1 to choose seeds.

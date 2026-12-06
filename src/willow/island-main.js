@@ -1,11 +1,11 @@
-import {Art,artURL} from './art.js?v=543c0d908562';
-import {Sound} from './audio.js?v=543c0d908562';
-import {clamp,joystick,worldPoint} from './engine.js?v=543c0d908562';
-import {advanceWalkDistance} from './avatar-motion.js?v=543c0d908562';
-import {IslandRenderer,islandArt} from './island-render.js?v=543c0d908562';
-import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable} from './island-map.js?v=543c0d908562';
+import {Art,artURL} from './art.js?v=127b04d7071c';
+import {Sound} from './audio.js?v=127b04d7071c';
+import {clamp,joystick,worldPoint} from './engine.js?v=127b04d7071c';
+import {advanceWalkDistance} from './avatar-motion.js?v=127b04d7071c';
+import {IslandRenderer,islandArt} from './island-render.js?v=127b04d7071c';
+import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=127b04d7071c';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,newIsland,readIsland,castAt,reel,interact,
-  trade,eat,sleep,tick,releaseCatch} from './island-state.js?v=543c0d908562';
+  trade,eat,sleep,tick,releaseCatch} from './island-state.js?v=127b04d7071c';
 
 const byId=id=>document.getElementById(id);
 function heading(dx,dy,previous) {
@@ -45,7 +45,7 @@ export class IslandGame {
     this.sound=new Sound();
     this.art=new Art();
     this.renderer=new IslandRenderer(this.canvas,this.art);
-    this.view={x:0,y:0,width:960,height:540};
+    this.view={x:0,y:0,width:1152,height:648};
     this.s=readIsland(localStorage);
     this.keys=new Set();
     this.input=[0,0];
@@ -74,7 +74,8 @@ export class IslandGame {
     }
     try {
       await Promise.all([this.art.require(islandArt),document.fonts.load('600 16px Willow')]);
-      this.renderer.terrain();
+      this.updateView(true);
+      this.renderer.terrain.prepare(this.view);
       this.renderer.prepareLook({hair:0,skin:1,shirt:0});
     } catch {
       const loading=byId('scene-loading');
@@ -146,6 +147,10 @@ export class IslandGame {
     if (this.upright && !this.rotate.open) this.rotate.showModal();
     if (!this.upright && this.rotate.open) this.rotate.close();
     this.sound.setMuted(this.upright||document.hidden,this.s.settings,this.area());
+    const compact=this.frame.clientWidth<700;
+    this.view.width=compact?1056:1152;
+    this.view.height=this.view.width*9/16;
+    this.updateView(true);
     this.renderer.resize(this.view);
   }
   resetInput() {
@@ -221,11 +226,11 @@ export class IslandGame {
     this.save();
     this.refresh();
   }
-  updateView(snap=false) {
+  updateView(snap=false,delta=16.7) {
     const {player}=this.s, v=this.view;
-    const x=clamp(player.x-v.width*.37,0,48*32-v.width+45);
-    const y=clamp(player.y-v.height*.48,0,36*32-v.height+55);
-    const blend=snap||this.s.settings.reduced?1:.13;
+    const x=clamp(player.x-v.width*.50,0,ISLAND_WIDTH*32-v.width);
+    const y=clamp(player.y-v.height*.52,0,ISLAND_HEIGHT*32-v.height);
+    const blend=snap||this.s.settings.reduced?1:1-Math.exp(-delta/87);
     v.x+=(x-v.x)*blend;v.y+=(y-v.y)*blend;
   }
   animate(time) {
@@ -248,7 +253,7 @@ export class IslandGame {
           }
         }
         if (!this.cast && this.s.time<MIDNIGHT) this.move(delta);
-        this.updateView();
+        this.updateView(false,delta);
         this.stepFocus();
       }
     }
@@ -274,7 +279,7 @@ export class IslandGame {
       }
     }
     if (!dx&&!dy) return;
-    const before={x:p.x,y:p.y}, factor=delta*.112/Math.max(1,Math.hypot(dx,dy));
+    const before={x:p.x,y:p.y}, factor=delta*WALK_SPEED/1000/Math.max(1,Math.hypot(dx,dy));
     const x=p.x+dx*factor,y=p.y+dy*factor;
     if (walkable(x,p.y,this.s.flags)) p.x=x;
     if (walkable(p.x,y,this.s.flags)) p.y=y;
@@ -311,8 +316,9 @@ export class IslandGame {
   }
   guidance() {
     if (this.cast || this.s.time>=BEDTIME || this.s.age>=4*60_000) return '';
-    if (!this.s.watered) return this.focus?.type==='plot'?'Sow a seed and give it water.':'The garden is just past the cabin.';
-    if (!this.s.catches['cove-fish']&&!this.s.catches['pond-fish']) return 'While your seeds grow, try fishing down at the beach.';
+    if (!this.s.watered) return this.focus?.type==='plot'?'Sow a seed and give it water.':'Follow the Garden sign ↗';
+    if (!Object.keys(this.s.catches).length) return 'Follow the pond signs to fish while your seeds grow.';
+    if (!this.s.sold) return 'Take a fish to Mira’s shop →';
     return '';
   }
   refresh() {
@@ -354,9 +360,9 @@ export class IslandGame {
       this.cast=null;this.resetInput();this.accept(sleep(this.s));return;
     }
     if (this.cast) {
-      const result=reel(this.s,this.cast);
-      if (result.ok || this.s.age>=this.cast.bite) this.cast=null;
-      this.accept(result,target);
+      const cast=this.cast, result=reel(this.s,cast);
+      if (result.ok || this.s.age>=cast.bite) this.cast=null;
+      this.accept(result,markerById[cast.target]);
       return;
     }
     if (!target || !canInteract(this.s.player,target,this.s.flags)) return;
@@ -393,7 +399,7 @@ export class IslandGame {
         const dx=target.x-player.x,dy=target.y-player.y;
         if (Math.hypot(dx,dy)>8) player.facing=heading(dx,dy,player.facing);
       }
-      this.effect={effect:target?.type==='clear'?'clear':result.effect,target,until:this.s.age+650};
+      this.effect={effect:target?.type==='clear'?'clear':result.effect,target,item:result.item,until:this.s.age+650};
       this.sound.play(result.effect,this.s.settings);
       this.save();
     }
@@ -543,7 +549,7 @@ export class IslandGame {
   playtest() {
     const update=callback=>()=>{callback();this.dialog.close();this.updateView(true);this.stepFocus();this.save();this.refresh();};
     const jumps=el('div',{class:'actions'});
-    for (const id of ['wheat-bed','carrot-bed','cove-fish','pond-fish','mira-shop','first-brush','fern-path','river-path',
+    for (const id of ['wheat-bed','carrot-bed','cove-fish','pond-fish','lily-fish','far-field','mira-shop','first-brush','fern-path','river-path',
       'shell-path','shell-fish']) {
       const m=markerById[id];
       if (!available(m,this.s.flags)) continue;
