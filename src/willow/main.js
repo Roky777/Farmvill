@@ -1,17 +1,17 @@
-import {TILE,HOME,center,crops,decor,items,recipes,species} from './content.js?v=f03178427169';
-import {maps,nodes,canReach,validPlacement} from './maps.js?v=f03178427169';
+import {TILE,HOME,center,crops,decor,items,recipes,species} from './content.js?v=b6043e1ef14d';
+import {maps,nodes,canReach,validPlacement} from './maps.js?v=b6043e1ef14d';
 import {
   availableQuests,canRing,count,cyclePhase,DEFAULT_SETTINGS,has,plotPhase,selectedGoal,startCast,validateContent,
-} from './game.js?v=f03178427169';
-import {FarmStore} from './save.js?v=f03178427169';
-import {Art} from './art.js?v=f03178427169';
-import {Renderer} from './render.js?v=f03178427169';
-import {Sound} from './audio.js?v=f03178427169';
-import {Camera,STEP,clamp,gateAt,joystick,movePlayer,resolveFocus,viewportFor,worldPoint} from './engine.js?v=f03178427169';
-import {Panels,button,el,itemIcon,remaining} from './panels.js?v=f03178427169';
-import {playtestPanel} from './playtest-panel.js?v=f03178427169';
-import {runPlaytest} from './playtest.js?v=f03178427169';
-import {advanceWalkDistance} from './avatar-motion.js?v=f03178427169';
+} from './game.js?v=b6043e1ef14d';
+import {FarmStore} from './save.js?v=b6043e1ef14d';
+import {Art} from './art.js?v=b6043e1ef14d';
+import {Renderer} from './render.js?v=b6043e1ef14d';
+import {Sound} from './audio.js?v=b6043e1ef14d';
+import {Camera,STEP,clamp,gateAt,joystick,movePlayer,resolveFocus,viewportFor,worldPoint} from './engine.js?v=b6043e1ef14d';
+import {Panels,button,el,itemIcon,remaining} from './panels.js?v=b6043e1ef14d';
+import {playtestPanel} from './playtest-panel.js?v=b6043e1ef14d';
+import {runPlaytest} from './playtest.js?v=b6043e1ef14d';
+import {advanceWalkDistance} from './avatar-motion.js?v=b6043e1ef14d';
 
 const byId=id=>document.getElementById(id);
 const movementKeys={
@@ -281,15 +281,17 @@ export class Willowbank {
   }
 
   lifecycle() {
-    byId('bag').onclick=()=>this.show('journal',{tab:'Inventory'});
-    byId('journal').onclick=byId('objective').onclick=()=>this.show('journal',{tab:'Goals'});
+    byId('bag').onclick=()=>this.show('bag');
+    byId('journal').onclick=byId('objective').onclick=()=>this.show('journal');
     byId('pause').onclick=()=>this.show('pause');
     byId('playtest-launch').hidden=!this.playtest;
     byId('playtest-launch').onclick=()=>this.openPlaytest();
-    byId('help').onclick=()=>this.show('help');
     byId('seed-chip').onclick=()=>this.show('seeds',{});
-    byId('nearby').onclick=()=>this.show('nearby');
-    byId('detail').onclick=()=>this.focus && this.show('target',{id:this.focus.id});
+    byId('detail').onclick=()=>{
+      if (!this.focus) return;
+      if (this.focus.type==='fish') this.fish(this.focus,true);
+      else this.show('target',{id:this.focus.id});
+    };
     byId('skip-celebration').onclick=()=>this.endCelebration();
     byId('close-sheet').onclick=()=>this.close();
     this.sheet.addEventListener('cancel',e=>{e.preventDefault();this.close();});
@@ -407,10 +409,15 @@ export class Willowbank {
       this.show('pause');
     } else if (!event.repeat && key==='j') {
       event.preventDefault();
-      this.show('journal',{tab:'Goals'});
+      this.show('journal');
     } else if (!event.repeat && key==='i') {
       event.preventDefault();
-      this.show('journal',{tab:'Inventory'});
+      this.show('bag');
+    } else if (!event.repeat && key==='q' && this.nearby.length>1 && !this.cast) {
+      event.preventDefault();
+      const index=this.nearby.findIndex(node=>node.id===this.focus?.id);
+      this.explicit=this.nearby[(index+1)%this.nearby.length].id;
+      this.updateFocus(true);
     } else if (!event.repeat && (key==='e' || (key===' ' && event.target.tagName!=='BUTTON'))) {
       event.preventDefault();
       this.act();
@@ -507,7 +514,7 @@ export class Willowbank {
   }
 
   actionLabel(n,now) {
-    if (!n) return 'Explore';
+    if (!n) return 'Walk closer';
     if (n.type==='plot') {
       const phase=plotPhase(this.state.plots[n.id],now);
       if (phase==='empty') return count(this.state,crops[this.state.selectedCrop].seed)?'Plant '+crops[this.state.selectedCrop].name:'Choose seeds';
@@ -535,19 +542,27 @@ export class Willowbank {
   refresh(now=this.now()) {
     if (!this.state || !this.playing) return;
     const s=this.state, n=this.focus;
+    const plot=n?.type==='plot'?plotPhase(s.plots[n.id],now):null;
     const action=this.cast?(now>=this.cast.bite?'Reel!':'Wait for the splash'):this.actionLabel(n,now);
     const text=(id,value)=>{const element=byId(id);if (element.textContent!==String(value)) element.textContent=value;};
-    if (this.currentAction!==action) {
-      this.action.replaceChildren(el('span',{'aria-hidden':'true'},this.cast?'≈':'✦'),' '+action);
-      this.currentAction=action;
+    const currentCrop=s.plots[n?.id]?.crop??s.selectedCrop;
+    const icon=this.cast || n?.type==='fish'?'sunnyfish':
+      plot==='dry'?'can':plot==='empty'?crops[currentCrop].seed:plot==='ready'?currentCrop:
+      n?.type==='gather'?n.item:({board:'board',shop:'bag',feed:'feed',bell:'bell',sign:'board'}[n?.type]??null);
+    const signature=action+'|'+icon;
+    if (this.currentAction!==signature) {
+      this.action.replaceChildren(icon?itemIcon(icon):el('span',{'aria-hidden':'true'},'✦'),el('span',{},action));
+      this.currentAction=signature;
     }
-    this.action.disabled=(!n && !this.cast)||this.transitioning||!!this.editor;
+    this.action.disabled=(!this.cast && (!n || plot==='growing'))||this.transitioning||!!this.editor;
     text('coins',s.coins);
     text('objective',this.objective());
     text('location',maps[this.player.mapId].name);
-    byId('nearby').hidden=this.nearby.length<2 || !!this.cast;
-    byId('detail').hidden=n?.type!=='plot' || !!this.cast;
-    byId('seed-chip').hidden=this.player.mapId!=='farm' || !!this.cast;
+    const detail=byId('detail'), fishing=n?.type==='fish';
+    detail.hidden=!!this.cast || (!fishing && plot!=='dry' && !(plot && s.chapter>=3));
+    text('detail',fishing?'Practice':'Plot options');
+    byId('seed-chip').hidden=!!this.cast || plot!=='empty' ||
+      !Object.values(crops).some(crop=>crop.id!==s.selectedCrop && crop.chapter<=s.chapter && count(s,crop.seed)>0);
     if (this.seedLabel!==s.selectedCrop) {
       this.seedLabel=s.selectedCrop;
       byId('seed-chip').replaceChildren(itemIcon(crops[s.selectedCrop].seed),crops[s.selectedCrop].name);
@@ -573,7 +588,10 @@ export class Willowbank {
       this.refreshEditor();
       return;
     }
-    if (this.cast) return;
+    if (this.cast) {
+      if (event.pointerType==='touch') this.act();
+      return;
+    }
     const list=maps[this.player.mapId].nodes.map(n=>nodes[n.id]).filter(n=>n.type!=='discovery' && n.chapter<=this.state.chapter)
       .map(n=>({n,d:Math.min(Math.hypot(n.x-point.x,n.y-point.y),
         ['npc','animal','station','house'].includes(n.type)?Math.hypot(n.x-point.x,n.y-25-point.y):Infinity)}))
@@ -583,6 +601,7 @@ export class Willowbank {
     if (canReach(this.player,n,this.state.decorations)) {
       this.explicit=n.id;
       this.focus=n;
+      this.updateFocus(true);
       this.act(n);
     } else {
       this.arrow={...n,until:this.now()+1800};
@@ -601,12 +620,23 @@ export class Willowbank {
       case 'plot': {
         const phase=plotPhase(this.state.plots[id],this.now());
         if (phase==='empty' && !count(this.state,crops[this.state.selectedCrop].seed)) return this.show('seeds',{target:id});
-        if (phase==='growing') return this.show('target',{id});
+        if (phase==='growing') return;
         return this.run({type:{empty:'plant',dry:'water',ready:'harvest'}[phase],target:id},{then:()=>this.close()});
       }
       case 'gather':
         if ((this.state.gather[id]??0)<=this.now()) return this.run({type:'gather',target:id});
         break;
+      case 'fish': return this.fish(target);
+      case 'station':
+        if (cyclePhase(this.state.jobs[id],this.now())==='ready') return this.run({type:'collectJob',target:id});
+        break;
+      case 'animal': {
+        const residents=Object.entries(this.state.animals).filter(([,a])=>a.species===target.species);
+        if (residents.length===1 && cyclePhase(residents[0][1],this.now())==='ready') {
+          return this.run({type:'collectAnimal',target:id,animal:residents[0][0]});
+        }
+        break;
+      }
       case 'shop': return this.show('shop',{});
       case 'npc':
         if (!this.state.introduced.includes(id)) return this.run({type:'talk',target:id},{then:()=>this.show('target',{id})});

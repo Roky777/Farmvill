@@ -1,9 +1,9 @@
-import {crops,items,recipes,species,milestones,villagers,decor} from './content.js?v=f03178427169';
-import {maps,nodes} from './maps.js?v=f03178427169';
-import {artURL} from './art.js?v=f03178427169';
+import {crops,items,recipes,species,milestones,villagers,decor} from './content.js?v=b6043e1ef14d';
+import {maps,nodes} from './maps.js?v=b6043e1ef14d';
+import {artURL} from './art.js?v=b6043e1ef14d';
 import {
   availableQuests, canRing, canSkip, count, cyclePhase, DEFAULT_LOOK, has, plotPhase, recoverySeed, selectedGoal,
-} from './game.js?v=f03178427169';
+} from './game.js?v=b6043e1ef14d';
 
 export function el(tag,attrs={},...children) {
   const node=document.createElement(tag);
@@ -52,8 +52,8 @@ export class Panels {
       case 'pause': return this.pause();
       case 'settings': return this.settings();
       case 'help': return this.help();
-      case 'journal': return this.journal(data.tab??'Goals');
-      case 'nearby': return this.nearby();
+      case 'bag': return this.bag();
+      case 'journal': return this.journal(data.page);
       case 'target': return this.target(data.id);
       case 'seeds': return this.seeds(data);
       case 'shop': return this.shop(data);
@@ -118,7 +118,7 @@ export class Panels {
   help() {
     return ['How to play',[
       p('Move with the joystick, arrow keys, or WASD. Walk near something to see an action.'),
-      p('Tap the action, tap the highlighted object, or press E or Space. Use Nearby to choose a different target.'),
+      p('Tap the gold button or the thing you want to use. On a keyboard, press E or Space to act. Press Q to switch between nearby things.'),
       p('Press J for the journal, I for the bag, and Escape to close a card or take a break.'),
       actions(button('Got it',()=>this.app.close(),{primary:true})),
     ]];
@@ -138,9 +138,7 @@ export class Panels {
           seed && button('Take '+crops[seed].name.toLowerCase()+' seed',()=>this.cmd({type:'recovery',target:id})),
           button('Decorate',()=>this.open('decor',{})))]];
     }
-    if (n.type==='fish') return [n.name,[p('Look for the splash, then reel in your fish.'),
-      actions(button('Cast',()=>this.app.fish(n),{primary:true}),button('Practice',()=>this.app.fish(n,true)))]];
-    if (n.type==='house') return [n.name,[p('Make Willow Farm your own.'),
+        if (n.type==='house') return [n.name,[p('Make Willow Farm your own.'),
       actions(button('Change look',()=>this.open('look',{edit:true}),{primary:true}),button('Decorate',()=>this.open('decor',{})))]];
     if (n.type==='annex') return [n.name,[p(this.s.flags.annex?'The annex is ready for decorations.':'Open a second decorating space for 90 coins.'),
       actions(this.s.flags.annex?button('Decorate',()=>this.open('decor',{}),{primary:true}):
@@ -169,13 +167,44 @@ export class Panels {
         this.s.chapter>=3 && waterCount>0 && button('Water row',()=>batch('waterRow','Water row',waterCount))),
     ]];
   }
+  square(id,quantity,onClick=null,{label=items[id]?.name,selected=false,actionLabel=label}={}) {
+    const content=[itemIcon(id),el('span',{class:'square-label'},label),
+      quantity!==null && el('span',{class:'square-count','aria-hidden':'true'},quantity)];
+    const attrs={class:'bag-square'+(selected?' equipped':''),'aria-label':quantity===null?actionLabel:actionLabel+', '+quantity};
+    return onClick?el('button',{...attrs,type:'button',onClick},content):el('div',{...attrs,role:'group'},content);
+  }
+
   seeds(data) {
-    return ['Choose seeds',[
-      cards(Object.values(crops).filter(c=>c.chapter<=this.s.chapter).map(c=>el('div',{class:'item-tile'},
-        itemIcon(c.id),el('strong',{},c.name),p(count(this.s,c.seed)+' seeds'),
-        button('Select',()=>this.cmd({type:'select',crop:c.id},()=>this.app.close()),
-          {disabled:!count(this.s,c.seed),'aria-label':'Select '+c.name+' seeds'}))),true),
-      p(count(this.s,'wheatSeed')?'Tap a seed to choose what you plant.':'The farm sign can help when you run out.'),
+    const owned=Object.values(crops).filter(crop=>crop.chapter<=this.s.chapter && count(this.s,crop.seed));
+    return [data.target?'Plant a seed':'Choose a seed',[
+      owned.length
+        ? el('div',{class:'bag-grid'},owned.map(crop=>this.square(crop.seed,count(this.s,crop.seed),()=>{
+          this.cmd(data.target?{type:'plant',target:data.target,crop:crop.id,equip:true}:
+            {type:'select',crop:crop.id},()=>this.app.close());
+        },{label:crop.name,selected:this.s.selectedCrop===crop.id,actionLabel:(data.target?'Plant ':'Choose ')+crop.name})))
+        : p('Visit the farm sign for a free seed.'),
+      !owned.length && button('Show me where',()=>this.pin('sign'),{primary:true}),
+    ]];
+  }
+
+  bag() {
+    const atHome=this.app.player.mapId==='farm';
+    const owned=Object.entries(items).filter(([id])=>count(this.s,id)>0)
+      .sort(([,a],[,b])=>['Seeds','Crops','Goods','Gathered','Decor'].indexOf(a.group)-['Seeds','Crops','Goods','Gathered','Decor'].indexOf(b.group));
+    const squares=owned.map(([id,item])=>{
+      const crop=Object.values(crops).find(crop=>crop.seed===id && crop.chapter<=this.s.chapter);
+      const canPlace=atHome && item.group==='Decor';
+      const tap=crop?()=>this.cmd({type:'select',crop:crop.id},()=>this.app.close()):
+        canPlace?()=>this.app.beginDecoration({item:id,rotation:0}):null;
+      return this.square(id,count(this.s,id),tap,{
+        selected:!!crop && crop.id===this.s.selectedCrop,
+        actionLabel:crop?'Choose '+item.name:canPlace?'Place '+item.name:item.name,
+      });
+    });
+    return ['My bag',[
+      squares.length?el('div',{class:'bag-grid'},squares):p('Your bag is empty.'),
+      owned.some(([,item])=>item.group==='Seeds') && el('p',{class:'bag-hint'},'Tap a seed to choose what to plant.'),
+      atHome && this.s.decorations.length>0 && button('Move or store decorations',()=>this.open('decor',{})),
     ]];
   }
   animal(n) {
@@ -270,41 +299,54 @@ export class Panels {
     return el('div',{class:'tabs',role:'tablist'},list.map(label=>button(label,()=>choose(label),
       {role:'tab','aria-selected':String(label===active)})));
   }
-  journal(tab) {
-    const entries=[];
-    if (tab==='Inventory') {
-      for (const group of ['Seeds','Crops','Goods','Gathered','Decor']) {
-        const owned=Object.entries(items).filter(([id,entry])=>entry.group===group && count(this.s,id)>0);
-        if (!owned.length) continue;
-        entries.push(el('h3',{},group),cards(owned.map(([id,item])=>el('div',{class:'item-tile'},
-          itemIcon(id),p(item.name),el('strong',{},count(this.s,id)))),true));
-      }
-      if (!entries.length) entries.push(p('Your bag is empty.'));
+  journal(page) {
+    const back=()=>this.open('journal');
+    if (page==='map') {
+      const destinations={farm:'house',village:'board',river:'fish0',grove:'wood0',orchard:'apple0'};
+      const icons={farm:'house',village:'board',river:'sunnyfish',grove:'tree',orchard:'apple'};
+      return ['Map',[
+        el('div',{class:'journal-links'},Object.entries(maps).map(([id,map])=>{
+          const current=this.app.player.mapId===id, locked=map.chapter>this.s.chapter;
+          return el('button',{type:'button',class:'journal-tile',disabled:locked||current,onClick:()=>this.pin(destinations[id])},
+            itemIcon(icons[id]),el('strong',{},map.name),el('small',{},current?'You are here':locked?'Opens in chapter '+map.chapter:'Show me where'));
+        })),
+        button('Back to journal',back),
+      ]];
     }
-    if (tab==='Goals') {
-      const story=availableQuests(this.s);
-      if (this.s.tutorial!=='done') entries.push(card(el('h3',{},'Your first harvest'),p(this.app.objective())));
-      entries.push(...story.map(q=>this.orderCard(q)));
-      if (canRing(this.s)) entries.push(card(el('h3',{},'Ring the market bell'),button('Pin bell',()=>this.pin('bell'))));
-      const quick=this.s.chapter>=3?['fish0','wood0']:this.s.chapter===2?['coop','sign']:['sign','house'];
-      entries.push(el('h3',{},'Things to do'),actions(quick.map(id=>button(
-        {fish0:'Go fishing',wood0:'Gather wood',sign:'Visit the farm sign',house:'Explore your farm'}[id]??nodes[id].name,()=>this.pin(id)))));
-      if (this.s.orders.length) entries.push(el('h3',{},'Repeatable orders'),...this.s.orders.map(q=>this.orderCard(q)));
+    if (page==='scrapbook') {
+      const pictures=['house','board','acorn','sunnyfish','apple','wheat','egg','bread','mira','pennant'];
+      return ['Scrapbook',[
+        el('div',{class:'bag-grid'},Object.entries(milestones).map(([id,name],index)=>{
+          const found=this.s.discoveries.includes(id);
+          return el('div',{class:'bag-square scrapbook-tile'+(found?' equipped':''),'aria-label':name+(found?', found':', to discover')},
+            found?itemIcon(pictures[index]):el('span',{class:'scrapbook-unknown','aria-hidden':'true'},'✧'),el('span',{class:'square-label'},name));
+        })),
+        button('Back to journal',back),
+      ]];
     }
-    if (tab==='Map') entries.push(cards(Object.entries(maps).map(([id,map])=>card(el('h3',{},map.name),
-      p(id===this.app.player.mapId?'You are here':map.chapter>this.s.chapter?'Opens in Chapter '+map.chapter:'Open'),
-      p(map.exits.map(e=>e.name+' '+{north:'↑',south:'↓',west:'←',east:'→'}[e.side]).join(' · ')),
-      map.chapter<=this.s.chapter && id!==this.app.player.mapId && button('Pin path',()=>this.pin(
-        {farm:'house',village:'board',river:'fish0',grove:'wood0',orchard:'apple0'}[id])))),true));
-    if (tab==='Scrapbook') entries.push(cards(Object.entries(milestones).map(([id,name])=>el('div',{class:'item-tile'},
-      el('strong',{},this.s.discoveries.includes(id)?'✦':'◇'),p(name))),true));
-    return ['Farm journal',[this.tabs(['Goals','Inventory','Map','Scrapbook'],tab,t=>this.open('journal',{tab:t})),
-      ['Inventory','Goals'].includes(tab) && this.app.player.mapId==='farm' && actions(button('Decorate',()=>this.open('decor',{}))),
-      ...entries]];
-  }
-  nearby() {
-    return ['Nearby actions',[cards(this.app.nearby.map(n=>card(el('h3',{},n.name),
-      button(this.app.actionLabel(n,this.now),()=>{this.app.close();this.app.explicit=n.id;this.app.act(n);},{primary:true}))))]];
+    const s=this.s, onboarding=!s.pin && s.tutorial!=='done' && s.tutorial!=='deliver';
+    const goal=onboarding?null:selectedGoal(s);
+    const title=this.app.objective();
+    const extraGoal=s.pin && selectedGoal({...s,pin:null})?.id!==s.pin;
+    const rewardPicture=goal?.needs?Object.keys(goal.needs)[0]:({bell:'bell',fish0:'sunnyfish',wood0:'wood',sign:'pot',house:'house',coop:'egg'}[goal?.target]??'wheat');
+    const goalCard=el('section',{class:'journal-feature'},itemIcon(rewardPicture),
+      el('div',{},el('span',{class:'journal-kicker'},'Next up'),el('h3',{},title)),
+      goal?.needs && this.requirements(goal.needs),
+      (goal || onboarding) && actions(
+        button('Show me where',()=>goal && s.pin!==goal.id && (goal.needs || nodes[goal.id])?
+          this.pin(goal.id):this.app.close(),{primary:true}),
+        extraGoal && button('Back to my goal',()=>this.pin(null))));
+    const tile=(label,art,onClick)=>el('button',{type:'button',class:'journal-tile',onClick},itemIcon(art),el('strong',{},label));
+    const quick=s.chapter>=3?tile('Go fishing','sunnyfish',()=>this.pin('fish0')):
+      s.chapter===2?tile('Visit the coop','egg',()=>this.pin('coop')):
+      tile('Get a flower pot','pot',()=>this.pin('sign'));
+    return ['My journal',[
+      goalCard,
+      el('nav',{class:'journal-links','aria-label':'More things to do'},
+        s.chapter===1&&s.flags.flower?tile('Decorate','pot',()=>this.app.player.mapId==='farm'?this.open('decor',{}):this.pin('house')):quick,
+        tile('Map','board',()=>this.open('journal',{page:'map'})),
+        tile('Scrapbook','bouquet',()=>this.open('journal',{page:'scrapbook'}))),
+    ]];
   }
   decorations(data) {
     const owned=Object.entries(decor).filter(([id])=>count(this.s,id));

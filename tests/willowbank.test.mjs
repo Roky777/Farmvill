@@ -434,3 +434,18 @@ test('Batch planting and watering are gated and consume only eligible cells left
   assert.ok(Object.values(s.plots).every(plot=>plot.readyAt===START+45_000));
   assert.equal(action(s,'waterRow','plot-13-7',{confirmed:true},START+1).ok,false);
 });
+
+test('choosing a seed for an empty plot plants and equips it in one command',()=>{
+  const s=farm();
+  s.chapter=2;
+  s.done=['miraWheat'];
+  s.tutorial='done';
+  s.bag.carrotSeed=2;
+  ok(s,'plant','plot-13-7',{crop:'carrot',equip:true});
+  assert.equal(s.selectedCrop,'carrot');
+  assert.equal(count(s,'carrotSeed'),1);
+  assert.equal(s.plots['plot-13-7'].crop,'carrot');
+  assert.equal(action(s,'plant','plot-13-7',{crop:'wheat',equip:true}).ok,false);
+  assert.equal(s.selectedCrop,'carrot');
+  assert.equal(count(s,'wheatSeed'),3);
+});

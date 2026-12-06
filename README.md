@@ -3,8 +3,8 @@
 Run `npm start` and open `http://localhost:5173/`. The game includes its local art, music, sound effects, and font. Play in portrait or landscape. The camera and touch controls adapt when you rotate your phone.
 
 - Move with WASD, the arrow keys, or the lower-left joystick.
-- Walk up to an object and tap it, press E or Space, or use the lower-right action button.
-- Press J for the journal, I for the bag, or Escape to pause. Pause also has Return Home.
+- Walk up to something and tap it or the gold action button. On a keyboard, press E or Space to act and Q to switch between nearby targets.
+- Tap Bag to see your items as picture squares. Tap Journal to see your next goal and find it on the path. J opens the journal, I opens the bag, and Escape pauses.
 - The first wheat is ready 45 seconds after watering. Crops, fed animals, and recipes keep their completion times while the game is closed.
 - Follow the journal through the five market chapters. After Market Day, the farm, fishing spots, scrapbook, and repeatable orders stay open.
 

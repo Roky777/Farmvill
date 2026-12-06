@@ -1,5 +1,5 @@
-import {HOME, center, crops, species, items, recipes, quests, templates, milestones, villagers, decor, minutes, TILE} from './content.js?v=f03178427169';
-import {maps, nodes, canReach, validPlacement, footClear, validateMaps} from './maps.js?v=f03178427169';
+import {HOME, center, crops, species, items, recipes, quests, templates, milestones, villagers, decor, minutes, TILE} from './content.js?v=b6043e1ef14d';
+import {maps, nodes, canReach, validPlacement, footClear, validateMaps} from './maps.js?v=b6043e1ef14d';
 
 export const DEFAULT_LOOK = {hair:0,skin:1,shirt:0};
 export const DEFAULT_SETTINGS = {music:.4,effects:.55,reduced:false,assist:false,help:true};
@@ -163,6 +163,7 @@ function plantAction(s,c,target,now) {
   const plot=s.plots[target.id], phase=plotPhase(plot,now), crop=crops[c.crop ?? s.selectedCrop];
   if (c.type==='plant' && phase==='empty' && crop?.chapter<=s.chapter && count(s,crop.seed)>0) {
     change(s,crop.seed,-1);
+    if (c.equip) s.selectedCrop=crop.id;
     s.plots[target.id]={crop:crop.id,plantedAt:now,readyAt:null};
     if (s.tutorial==='plant' && crop.id==='wheat') {
       s.tutorial='water';
