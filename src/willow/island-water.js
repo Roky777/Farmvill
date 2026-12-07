@@ -1,8 +1,8 @@
-import {TILE} from './content.js?v=37821c8185bd';
-import {markers,waters,outline,crossing,fishingDecks,waterBody} from './island-map.js?v=37821c8185bd';
-import {fishingPoint} from './island-state.js?v=37821c8185bd';
-import {noise} from './scenery.js?v=37821c8185bd';
-import {breezeCycle,phaseAngle} from './island-breeze.js?v=37821c8185bd';
+import {TILE} from './content.js?v=36075d9a957d';
+import {markers,waters,outline,crossing,fishingDecks,waterBody} from './island-map.js?v=36075d9a957d';
+import {fishingPoint} from './island-state.js?v=36075d9a957d';
+import {noise} from './scenery.js?v=36075d9a957d';
+import {breezeCycle,phaseAngle} from './island-breeze.js?v=36075d9a957d';
 
 const ponds=new Set(['pond-fish','lily-fish','fern-fish']);
 const fishingSpots=markers.filter(marker=>marker.type==='fish').map(marker=>({

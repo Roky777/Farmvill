@@ -136,4 +136,6 @@ ImageGen supplied six flat flagstone PNGs for the trails, white-flowered wind an
 
 New plots start with a tree and wind-bent tall grass. A chop animation takes the tree down, then the final grass cut reveals the finished bed. ImageGen supplied matching dry and wet tilled-soil PNGs with furrows and low stone edging. Flowers sit along each finished bed's edge.
 
-The hoe uses an original PNG and an animated hand grip. Equip it from the bag to reveal the farm grid in unlocked growing areas. Tall grass takes one cut before tilling. Each square then uses the regular sow, water, and harvest actions. Empty custom beds can be flattened with the gold action while the hoe is equipped.
+Equip the hoe from the bag to reveal the farm grid in unlocked growing areas. Cut tall grass, chop trees, and move stones or stumps before tilling. Each square then uses the regular sow, water, and harvest actions. Empty custom beds can be flattened with the gold action while the hoe is equipped.
+
+`island-farmer-garden-tools.png` packs four 160 × 160 keyframes for each hoe, axe, and watering-can action. The first three rows face front-right and the last three face back-right. Mirroring supplies the left-facing poses. Each frame has a shared foot anchor, and the watering frames have individual spout anchors. Crop and ground changes commit at tool contact.

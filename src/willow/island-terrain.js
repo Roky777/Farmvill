@@ -1,9 +1,9 @@
-import {TILE} from './content.js?v=37821c8185bd';
-import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=37821c8185bd';
-import {waterBody} from './island-water.js?v=37821c8185bd';
-import {noise} from './scenery.js?v=37821c8185bd';
+import {TILE} from './content.js?v=36075d9a957d';
+import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=36075d9a957d';
+import {waterBody} from './island-water.js?v=36075d9a957d';
+import {noise} from './scenery.js?v=36075d9a957d';
 import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, nearTrail,buildings, markers, signs, yards, clearings,fieldSites,treeKey,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=37821c8185bd';
+  contains, isSand, isWater, regionAt} from './island-map.js?v=36075d9a957d';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
@@ -236,14 +236,21 @@ export class IslandTerrain {
     return solids;
   }
   farmBlocked(cell,s) {
-    const {x,y}=cell;
-    return this.nearbyObstacles(x,y,77).some(p=>
-      !(p.field&&s.fields[p.field]) && Math.abs(p.x-x)<43 && Math.abs(p.y-y)<37 &&
-      (p.kind==='rock'||s.treeCuts[treeKey(p)]!==3));
+    return !!this.farmObstruction(cell,s);
   }
-  blocks(x,y,chopped,vehicle=false,from,fields={}) {
+  farmObstruction(cell,s) {
+    const {x,y}=cell;
+    if (!s.tractor.riding&&Math.abs(s.tractor.x-x)<50&&Math.abs(s.tractor.y-y)<34) return {kind:'tractor'};
+    const object=this.nearbyObstacles(x,y,77).find(p=>!(p.field&&s.fields[p.field])&&
+      !s.groundCleared[treeKey(p)]&&Math.abs(p.x-x)<43&&Math.abs(p.y-y)<37&&
+      !(s.farm[cell.id]==='tilled'&&s.treeCuts[treeKey(p)]===3));
+    if (!object) return null;
+    const key=treeKey(object);
+    return {...object,key,kind:s.treeCuts[key]===3?'stump':object.kind};
+  }
+  blocks(x,y,chopped,vehicle=false,from,fields={},groundCleared={}) {
     return this.nearbyObstacles(x,y,46).some(p=>{
-      if (p.field&&fields[p.field]) return false;
+      if (p.field&&fields[p.field]||groundCleared[treeKey(p)]) return false;
       const stump=chopped[treeKey(p)]===3;
       const r=p.kind==='tree'?(stump?11:14+p.w*.065):p.w*.34+3;
       const reach=r+(vehicle?10:5);

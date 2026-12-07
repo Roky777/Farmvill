@@ -28,10 +28,12 @@ export function farmerHeading(dx,dy,old) {
   return picked;
 }
 
+const gardenTools='island-farmer-garden-tools';
 const effects={
-  chop:{sheet:'island-farmer-field',duration:720,contact:.56,frames:[0,0,1,2,1,0]},
-  till:{sheet:'island-farmer-field',duration:560,contact:.56,frames:[0,1,2,2,0]},
-  water:{sheet:'island-farmer-water',duration:940,contact:.44,frames:[0,1,2,2,2,3]},
+  chop:{sheet:gardenTools,toolRow:1,duration:720,contact:.56,frames:[0,1,1,2,2,3,0]},
+  till:{sheet:gardenTools,toolRow:0,duration:590,contact:.56,frames:[0,1,1,2,2,3,0]},
+  lift:{sheet:'island-farmer-field',duration:620,contact:.48,frames:[0,1,2,2,1,0]},
+  water:{sheet:gardenTools,toolRow:2,duration:940,contact:.44,frames:[0,1,2,2,2,3]},
   clear:{sheet:'island-farmer-shears',duration:860,contact:.68,frames:[0,1,2,1,2,3]},
   sow:{sheet:'island-farmer-field',duration:690,contact:.44,frames:[0,1,2,2,3]},
   harvest:{sheet:'island-farmer-field',duration:840,contact:.45,frames:[1,2,2,3,0]},
@@ -66,15 +68,12 @@ const verticalHands=[
 const fieldHands=[[[69,106],[105,101],[96,135],[111,100]],
   [[96,103],[109,101],[95,137],[113,101]],[[93,115],[111,101],[101,133],[112,99]]];
 const toolTips={
+  [gardenTools]:[null,null,[[121,122],[126,105],[126,140],[140,122]],
+    null,null,[[124,122],[131,101],[135,129],[125,110]]],
   'island-farmer-fishing':[
     [[33,39],[151,69],[148,81],[125,40]],
     [[57,36],[151,69],[144,83],[130,38]],
     [[33,42],[145,63],[148,78],[130,36]],
-  ],
-  'island-farmer-water':[
-    [[113,121],[123,117],[111,138],[113,120]],
-    [[109,122],[123,113],[110,135],[110,122]],
-    [[116,122],[131,114],[133,135],[117,119]],
   ],
   'island-farmer-shears':[
     [[115,106],[135,95],[142,110],[116,106]],
@@ -84,7 +83,7 @@ const toolTips={
 };
 
 export function toolTip(pose) {
-  return toolTips[pose.id]?.[pose.row][pose.col];
+  return toolTips[pose.id]?.[pose.row]?.[pose.col];
 }
 
 export function farmerPoint(player,pose,[x,y],scale=farmerScale) {
@@ -125,11 +124,8 @@ export function farmerFrame({facing,moving,distance,age,time=0,cast,effect,reduc
     }
     const col=reduced?action.frames[Math.floor(action.frames.length/2)]:action.frames[Math.floor(t*action.frames.length)];
     const swing=reduced?0:Math.sin(t*Math.PI);
+    if (action.toolRow!==undefined) return {...pose(action.sheet,col),row:action.toolRow+(row===2?3:0)};
     const frame=pose(action.sheet,col,1+swing*.025,-(action.lift??0)*swing);
-    if (effect.effect==='chop'||effect.effect==='till') {
-      const angle=t<.29?-1.8*Math.sin(t/.29*Math.PI/2):t<.56?-1.8+2.65*(t-.29)/.27:.85*(1-t)/.44;
-      return carry(frame,fieldHands[row][col],reduced?.33:angle,effect.effect==='till'?'hoe':'axe');
-    }
     if (effect.effect==='plant' && (t<action.contact||reduced)) {
       return carry(frame,fieldHands[row][col],-.3+t, 'seed');
     }

@@ -19,7 +19,7 @@ import {offshore,boatWalkable} from '../src/willow/island-expedition.js';
 import {makeBait,dockUpgrade,sailExpedition,turnInExpedition,chopTree} from '../src/willow/island-state.js';
 import {walkTo} from '../src/willow/island-walk.js';
 import {farmCells,farmTile,farmStep,farmGround,nearTrail} from '../src/willow/island-map.js';
-import {workFarm,hoeAction} from '../src/willow/island-state.js';
+import {workFarm,hoeAction,clearFarmGround,plotAction,collectLogs,sleep} from '../src/willow/island-state.js';
 
 const island=()=>({...newIsland(),wake:false});
 const at=(s,id)=>Object.assign(s.player,{x:markerById[id].x,y:markerById[id].y});
@@ -244,6 +244,55 @@ test('farm squares connect for rows and respect paths, gates, range, and midnigh
   s.time=0;s.energy=0;
   assert.equal(workFarm(s,cell.id).ok,false);
   assert.deepEqual(s.farm,{});
+});
+
+test('watering bare tilled soil costs energy once and planting starts growth immediately',()=>{
+  const s=island(), id='wheat-bed';
+  at(s,id);
+  assert.equal(plotAction(s,id,'can'),'water');
+  assert.ok(interact(s,id,undefined,'water').ok);
+  assert.equal(s.energy,99);
+  assert.equal(plotAction(s,id,'can'),null);
+  assert.equal(interact(s,id,undefined,'water').ok,false);
+  s.bag.wheatSeed=1;
+  assert.ok(interact(s,id,'wheat','plant').ok);
+  assert.equal(phase(s,id),'growing');
+  assert.equal(s.wetSoil[id],undefined);
+  at(s,'carrot-bed');
+  assert.ok(interact(s,'carrot-bed',undefined,'water').ok);
+  assert.equal(readIsland({getItem:()=>JSON.stringify(s)}).wetSoil['carrot-bed'],true);
+  sleep(s);
+  assert.deepEqual(s.wetSoil,{});
+});
+
+test('a full bag leaves logs at the cleared tree for later pickup',()=>{
+  const s=island();
+  at(s,'extra-bed');
+  const tree=fieldSites['extra-bed'];
+  s.bag.wood=98;
+  for (let i=0;i<3;i++) assert.ok(chopTree(s,tree).ok);
+  assert.equal(fieldWork(s,'extra-bed'),'grass');
+  assert.ok(interact(s,'extra-bed',undefined,'clear').ok);
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(loaded.logDrops[tree.key],2);
+  assert.equal(collectLogs(loaded,tree).ok,false);
+  loaded.bag.wood=97;
+  assert.ok(collectLogs(loaded,tree).ok);
+  assert.equal(loaded.bag.wood,99);
+  assert.equal(collectLogs(loaded,tree).ok,false);
+});
+
+test('moving small debris is local, spends energy once, and survives a reload',()=>{
+  const s=island();
+  const cell=farmCells.find(candidate=>farmGround(candidate,s.flags));
+  const rock={kind:'rock',x:cell.x+8,y:cell.y,key:(cell.x+8)+','+cell.y};
+  assert.equal(clearFarmGround(s,cell.id,rock).ok,false);
+  s.player={...s.player,x:cell.x,y:cell.y};
+  assert.equal(clearFarmGround(s,cell.id,{...rock,kind:'tree'}).ok,false);
+  assert.ok(clearFarmGround(s,cell.id,rock).ok);
+  assert.equal(clearFarmGround(s,cell.id,rock).ok,false);
+  assert.equal(s.energy,99);
+  assert.equal(readIsland({getItem:()=>JSON.stringify(s)}).groundCleared[rock.key],true);
 });
 
 test('reloading preserves clearing progress and keeps fields already earned in older saves',()=>{
@@ -625,6 +674,21 @@ test('sowing shows the packet through release and watering and shears stay in ha
     const frame=pose(effect,toolContact({effect}));
     assert.equal(frame.col,2);
     assert.ok(toolTip(frame));
+  }
+});
+
+test('the garden tool sheet uses a registered contact frame in every heading',()=>{
+  for (const facing of ['north','south','east','west','northeast','northwest','southeast','southwest']) {
+    for (const [effect,toolRow] of [['till',0],['chop',1],['water',2]]) {
+      const duration=visualDuration(effect);
+      const frame=farmerFrame({facing,age:duration*toolContact({effect}),
+        effect:{effect,duration,until:duration}});
+      assert.equal(frame.id,'island-farmer-garden-tools');
+      assert.equal(frame.row,toolRow+(facing.startsWith('north')?3:0));
+      assert.equal(frame.col,2);
+      assert.equal(frame.flip,facing.endsWith('west'));
+      assert.equal(frame.held,undefined);
+    }
   }
 });
 
