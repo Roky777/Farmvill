@@ -1,17 +1,17 @@
-import {Renderer} from './render.js?v=b77f1ffc333c';
-import {noise} from './scenery.js?v=b77f1ffc333c';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=b77f1ffc333c';
-import {TILE} from './content.js?v=b77f1ffc333c';
-import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody} from './island-map.js?v=b77f1ffc333c';
-import {IslandTerrain, paint, oval,steppingStones,treeKey} from './island-terrain.js?v=b77f1ffc333c';
-import {breeze,brushBend} from './island-breeze.js?v=b77f1ffc333c';
-import {islandWeather} from './island-weather.js?v=b77f1ffc333c';
-import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=b77f1ffc333c';
-import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=b77f1ffc333c';
-import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=b77f1ffc333c';
-import {cabinView,closeFixture,inCabin} from './island-cabin.js?v=b77f1ffc333c';
-import {IslandWater} from './island-water.js?v=b77f1ffc333c';
-import {goods,phase,HOUR,activityVisible} from './island-state.js?v=b77f1ffc333c';
+import {Renderer} from './render.js?v=49ed300c7c33';
+import {noise} from './scenery.js?v=49ed300c7c33';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=49ed300c7c33';
+import {TILE} from './content.js?v=49ed300c7c33';
+import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody} from './island-map.js?v=49ed300c7c33';
+import {IslandTerrain, paint, oval,steppingStones,treeKey} from './island-terrain.js?v=49ed300c7c33';
+import {breeze,brushBend} from './island-breeze.js?v=49ed300c7c33';
+import {islandWeather} from './island-weather.js?v=49ed300c7c33';
+import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=49ed300c7c33';
+import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=49ed300c7c33';
+import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=49ed300c7c33';
+import {cabinView,closeFixture,inCabin} from './island-cabin.js?v=49ed300c7c33';
+import {IslandWater} from './island-water.js?v=49ed300c7c33';
+import {goods,phase,HOUR,activityVisible} from './island-state.js?v=49ed300c7c33';
 
 const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
   island-farmer-field island-farmer-water island-farmer-fishing island-farmer-shears island-farmer-wheat

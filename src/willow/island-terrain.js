@@ -1,14 +1,15 @@
-import {TILE} from './content.js?v=b77f1ffc333c';
-import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=b77f1ffc333c';
-import {waterBody} from './island-water.js?v=b77f1ffc333c';
-import {noise} from './scenery.js?v=b77f1ffc333c';
+import {TILE} from './content.js?v=49ed300c7c33';
+import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=49ed300c7c33';
+import {waterBody} from './island-water.js?v=49ed300c7c33';
+import {noise} from './scenery.js?v=49ed300c7c33';
 import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, buildings, markers, signs, yards, clearings,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=b77f1ffc333c';
+  contains, isSand, isWater, regionAt} from './island-map.js?v=49ed300c7c33';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
 const CACHE_LIMIT = 32;
-export const steppingStones=['grey','sand','slate','lilac'].map(id=>'island-stone-'+id);
+const STONE_REACH = 34;
+export const steppingStones=Array.from({length:6},(_,i)=>'island-flagstone-'+(i+1));
 export const treeKey=p=>Math.round(p.x)+','+Math.round(p.y);
 const falloff=(x,y,p,r)=>((x-p.x)/r)**2+((y-p.y)/(r*.69))**2;
 const scale = point => point.map(n=>n*TILE);
@@ -104,11 +105,16 @@ function canopyAt(cx,cy) {
   return trees;
 }
 
+function stonesTooClose(a,b) {
+  const span=(a.width+b.width)/2;
+  return ((a.x-b.x)/(span+7))**2+((a.y-b.y)/(span*.64+6))**2<1;
+}
+
 function trailStones(points,index) {
   const curve=points.map(scale), samples=[];
   for (let i=0;i<curve.length-1;i++) {
     const p=curve[Math.max(i-1,0)], a=curve[i], b=curve[i+1], q=curve[Math.min(i+2,curve.length-1)];
-    const steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/9);
+    const steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4);
     for (let j=0;j<steps;j++) {
       const t=j/steps;
       samples.push(a.map((v,k)=>{
@@ -120,19 +126,17 @@ function trailStones(points,index) {
     }
   }
   samples.push(curve.at(-1));
-  let length=34;
   const stones=[];
   for (const [i,[x,y]] of samples.entries()) {
+    if (isWater(x/TILE,y/TILE)) continue;
     const before=samples[Math.max(0,i-1)], after=samples[Math.min(samples.length-1,i+1)];
-    if (i) length+=Math.hypot(x-before[0],y-before[1]);
-    if (length<34+noise(i,index)*10 || isWater(x/TILE,y/TILE)) continue;
     const angle=Math.atan2(after[1]-before[1],after[0]-before[0]);
-    const scatter=(noise(index+21,i)-.5)*10;
-    const hue=noise(i+7,index+31);
-    const color=hue<.36?0:hue<.67?1:hue<.84?2:3;
-    stones.push({x:x+Math.sin(angle)*scatter,y:y-Math.cos(angle)*scatter,
-      width:31+noise(i+3,index)*10,angle:angle+(noise(i,index+92)-.5)*.7,id:steppingStones[color]});
-    length=0;
+    const slot=stones.length, scatter=(noise(index+21,slot)-.5)*8;
+    const stone={x:x+Math.sin(angle)*scatter,y:y-Math.cos(angle)*scatter,
+      width:43+noise(slot+3,index)*12,angle:(noise(slot,index+92)-.5)*.21,
+      id:steppingStones[(slot+index*2+Math.floor(noise(slot+7,index+31)*3)*2)%steppingStones.length]};
+    const previous=stones.at(-1);
+    if (!previous || !stonesTooClose(stone,previous)) stones.push(stone);
   }
   return stones;
 }
@@ -198,14 +202,17 @@ export class IslandTerrain {
     this.waters=inlandBanks.map(bankPath);
     this.stones=new Map();
     for (const stone of trails.flatMap(trailStones)) {
-      const near=this.stones.get(Math.floor(stone.x/CHUNK)+','+Math.floor(stone.y/CHUNK))??[];
-      if (near.some(other=>Math.hypot(other.x-stone.x,other.y-stone.y)<29)) continue;
-      for (let row=Math.floor((stone.y-29)/CHUNK);row<=Math.floor((stone.y+29)/CHUNK);row++) {
-        for (let col=Math.floor((stone.x-29)/CHUNK);col<=Math.floor((stone.x+29)/CHUNK);col++) {
+      const chunks=[];
+      for (let row=Math.floor((stone.y-STONE_REACH)/CHUNK);row<=Math.floor((stone.y+STONE_REACH)/CHUNK);row++) {
+        for (let col=Math.floor((stone.x-STONE_REACH)/CHUNK);col<=Math.floor((stone.x+STONE_REACH)/CHUNK);col++) {
           const key=col+','+row;
-          if (!this.stones.has(key)) this.stones.set(key,[]);
-          this.stones.get(key).push(stone);
+          chunks.push(key);
         }
+      }
+      if (chunks.some(key=>this.stones.get(key)?.some(other=>stonesTooClose(stone,other)))) continue;
+      for (const key of chunks) {
+        if (!this.stones.has(key)) this.stones.set(key,[]);
+        this.stones.get(key).push(stone);
       }
     }
   }
@@ -303,6 +310,7 @@ export class IslandTerrain {
     for (const stone of this.stones.get(key)??[]) {
       const art=this.art.get(stone.id), height=stone.width*art.height/art.width;
       c.save();c.translate(stone.x,stone.y);c.rotate(stone.angle);
+      oval(c,0,height*.23,stone.width*.47,height*.3,'#49633b2b');
       c.drawImage(art,-stone.width/2,-height/2,stone.width,height);
       c.restore();
     }

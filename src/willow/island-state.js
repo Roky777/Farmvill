@@ -1,10 +1,10 @@
-import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=b77f1ffc333c';
-import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=b77f1ffc333c';
-import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=b77f1ffc333c';
-import {aimCast,closeToSchool} from './island-angling.js?v=b77f1ffc333c';
-import {requestStatus,requests} from './island-requests.js?v=b77f1ffc333c';
-import {TILE} from './content.js?v=b77f1ffc333c';
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=b77f1ffc333c';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=49ed300c7c33';
+import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=49ed300c7c33';
+import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=49ed300c7c33';
+import {aimCast,closeToSchool} from './island-angling.js?v=49ed300c7c33';
+import {requestStatus,requests} from './island-requests.js?v=49ed300c7c33';
+import {TILE} from './content.js?v=49ed300c7c33';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=49ed300c7c33';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';

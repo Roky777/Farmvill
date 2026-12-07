@@ -130,4 +130,4 @@ Original cel PNGs add the crescent-tailed Moonfin, mint Lantern ray, bait basket
 
 ## Wind and tide-pool pass
 
-ImageGen supplied individual mossy stepping stones in four colors, white-flowered wind and ground grasses, dune grass, seashells, an axe, a stump, split logs, a blown leaf, a fish sign, and three UI plates with a square shop tile. The stone paths follow the trails with varied turns and spacing. The rain and wind layer uses an original synthesized loop, drifting leaves, moving foliage, streaks, and surface rings.
+ImageGen supplied six flat flagstone PNGs for the trails, white-flowered wind and ground grasses, dune grass, seashells, an axe, a stump, split logs, a blown leaf, a fish sign, and three UI plates with a square shop tile. The flagstones keep the same ground perspective as the routes turn, with spacing that follows their footprint and room around junctions. The rain and wind layer uses an original synthesized loop, drifting leaves, moving foliage, streaks, and surface rings.
