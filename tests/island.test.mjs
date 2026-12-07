@@ -4,7 +4,7 @@ import {statSync} from 'node:fs';
 import {artFile} from '../src/willow/art.js';
 import {islandArt} from '../src/willow/island-render.js';
 import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration,farmerPoint,toolTip,toolContact} from '../src/willow/island-farmer.js';
-import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,trails,WALK_SPEED} from '../src/willow/island-map.js';
+import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,waterBody,fishingWaterBody,trails,WALK_SPEED} from '../src/willow/island-map.js';
 import {SAVE,HOUR,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat} from '../src/willow/island-state.js';
 
 import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from '../src/willow/island-angling.js';
@@ -640,4 +640,30 @@ test('three axe strikes leave a persistent stump and add logs once',()=>{
   const loaded=readIsland({getItem:()=>JSON.stringify(s)});
   assert.equal(loaded.treeCuts[tree.key],3);
   assert.equal(loaded.bag.wood,2);
+});
+
+
+test('long Cove Beach reels stop at wet sand and reject dry starts',()=>{
+  const s=island();
+  s.sold=true;s.request=1;s.gear.rod=true;
+  at(s,'cove-fish');
+  const from=[s.player.x-80,s.player.y+226];
+  const aim=aimCast(s,{x:from[0],y:from[1]});
+  assert.equal(aim?.target,'cove-fish');
+  assert.equal(fishingWaterBody(...from),-1);
+  const end=wetReelPoint(from,[s.player.x,s.player.y],fishingWaterBody);
+  assert.equal(fishingWaterBody(...end),-1);
+  assert.ok(Math.hypot(end[0]-s.player.x,end[1]-s.player.y)>20);
+  assert.equal(wetReelPoint([s.player.x,s.player.y],from,fishingWaterBody),null);
+});
+
+test('a dock can be walked on without letting a bobber land on its planks',()=>{
+  const s=island();
+  at(s,'pond-fish');
+  const plank={x:119.5*32,y:259.75*32};
+  assert.equal(waterBody(plank.x,plank.y),0);
+  assert.equal(fishingWaterBody(plank.x,plank.y),null);
+  assert.ok(walkable(plank.x,plank.y,s.flags));
+  assert.equal(aimCast(s,plank),null);
+  assert.ok(findCast(s));
 });

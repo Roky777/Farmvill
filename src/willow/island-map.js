@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=f4f2b50d9b5e';
+import {center, TILE} from './content.js?v=ce09adc30d9a';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -136,6 +136,43 @@ export function contains(x,y,poly) {
     if ((ay>y)!==(by>y) && x<(bx-ax)*(y-ay)/(by-ay)+ax) inside=!inside;
   }
   return inside;
+}
+// Sample the same rounded corners used to paint the coastline and pond beds.
+function roundedBank(points) {
+  const radius=38/TILE;
+  return points.flatMap(([x,y],i)=>{
+    const edge=([px,py])=>{
+      const t=Math.min(.4,radius/Math.hypot(px-x,py-y));
+      return [x+(px-x)*t,y+(py-y)*t];
+    };
+    const [ax,ay]=edge(points[(i+points.length-1)%points.length]);
+    const [bx,by]=edge(points[(i+1)%points.length]);
+    return Array.from({length:9},(_,j)=>{
+      const t=j/8, a=1-t;
+      return [a*a*ax+2*a*t*x+t*t*bx,a*a*ay+2*a*t*y+t*t*by];
+    });
+  });
+}
+
+export const landBank=roundedBank(outline);
+export const inlandBanks=waters.map(({shape})=>roundedBank(shape));
+const inlandBounds=waters.map(({shape})=>{
+  const xs=shape.map(([x])=>x),ys=shape.map(([,y])=>y);
+  return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+});
+export const fishingDecks=[
+  [jetty[0]-.61,jetty[1]-.88,jetty[2]+.61,jetty[3]+.48],
+  [crossing[0],crossing[1]-.25,crossing[2],crossing[3]+.5],
+];
+export function waterBody(x,y) {
+  const tx=x/TILE,ty=y/TILE;
+  if (!contains(tx,ty,landBank)) return -1;
+  const index=inlandBanks.findIndex((bank,i)=>insideRect(tx,ty,inlandBounds[i])&&contains(tx,ty,bank));
+  return index<0?null:index;
+}
+export function fishingWaterBody(x,y) {
+  if (!Number.isFinite(x)||!Number.isFinite(y)||fishingDecks.some(rect=>insideRect(x/TILE,y/TILE,rect))) return null;
+  return waterBody(x,y);
 }
 export const regionAt=(x,y)=>regions.findIndex(region=>contains(x/TILE,y/TILE,region.shape));
 export const isSand=(x,y)=>sand.some(shape=>contains(x,y,shape));

@@ -1,20 +1,19 @@
-import {Art,artURL} from './art.js?v=f4f2b50d9b5e';
-import {Sound} from './audio.js?v=f4f2b50d9b5e';
-import {clamp,joystick,worldPoint} from './engine.js?v=f4f2b50d9b5e';
-import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=f4f2b50d9b5e';
-import {treeKey} from './island-terrain.js?v=f4f2b50d9b5e';
-import {IslandRenderer,islandArt} from './island-render.js?v=f4f2b50d9b5e';
-import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=f4f2b50d9b5e';
-import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=f4f2b50d9b5e';
-import {requestStatus,requests} from './island-requests.js?v=f4f2b50d9b5e';
-import {cabinView,cabinWalkable,closeFixture,tappedFixture,inCabin} from './island-cabin.js?v=f4f2b50d9b5e';
-import {islandWeather} from './island-weather.js?v=f4f2b50d9b5e';
-import {waterBody} from './island-water.js?v=f4f2b50d9b5e';
-import {tractorWalkable,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=f4f2b50d9b5e';
-import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=f4f2b50d9b5e';
-import {walkTo} from './island-walk.js?v=f4f2b50d9b5e';
+import {Art,artURL} from './art.js?v=ce09adc30d9a';
+import {Sound} from './audio.js?v=ce09adc30d9a';
+import {clamp,joystick,worldPoint} from './engine.js?v=ce09adc30d9a';
+import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=ce09adc30d9a';
+import {treeKey} from './island-terrain.js?v=ce09adc30d9a';
+import {IslandRenderer,islandArt} from './island-render.js?v=ce09adc30d9a';
+import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,fishingWaterBody,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=ce09adc30d9a';
+import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=ce09adc30d9a';
+import {requestStatus,requests} from './island-requests.js?v=ce09adc30d9a';
+import {cabinView,cabinWalkable,closeFixture,tappedFixture,inCabin} from './island-cabin.js?v=ce09adc30d9a';
+import {islandWeather} from './island-weather.js?v=ce09adc30d9a';
+import {tractorWalkable,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=ce09adc30d9a';
+import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=ce09adc30d9a';
+import {walkTo} from './island-walk.js?v=ce09adc30d9a';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,newIsland,readIsland,castFromShore,reel,interact,completeRequest,
-  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=f4f2b50d9b5e';
+  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=ce09adc30d9a';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -683,7 +682,7 @@ export class IslandGame {
         this.cast=null;
         if (outcome==='landed') {
           const [x,y]=cast.point, pull=.77, player=this.s.player;
-          cast.landing=wetReelPoint(cast.point,[x+(player.x-x)*pull,y+(player.y-y)*pull],waterBody);
+          cast.landing=wetReelPoint(cast.point,[x+(player.x-x)*pull,y+(player.y-y)*pull],fishingWaterBody);
           this.accept(reel(this.s,cast,{sell:!!this.drift&&this.s.settings.sellDrift}),markerById[cast.target]);
           if (this.drift) {
             if (this.s.energy<3 || this.s.buckets[cast.target]) this.drift=null;

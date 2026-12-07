@@ -1,8 +1,8 @@
-import {TILE} from './content.js?v=f4f2b50d9b5e';
-import {markers,waters,contains,outline,crossing} from './island-map.js?v=f4f2b50d9b5e';
-import {fishingPoint} from './island-state.js?v=f4f2b50d9b5e';
-import {noise} from './scenery.js?v=f4f2b50d9b5e';
-import {breezeCycle,phaseAngle} from './island-breeze.js?v=f4f2b50d9b5e';
+import {TILE} from './content.js?v=ce09adc30d9a';
+import {markers,waters,outline,crossing,fishingDecks,waterBody} from './island-map.js?v=ce09adc30d9a';
+import {fishingPoint} from './island-state.js?v=ce09adc30d9a';
+import {noise} from './scenery.js?v=ce09adc30d9a';
+import {breezeCycle,phaseAngle} from './island-breeze.js?v=ce09adc30d9a';
 
 const ponds=new Set(['pond-fish','lily-fish','fern-fish']);
 const fishingSpots=markers.filter(marker=>marker.type==='fish').map(marker=>({
@@ -43,17 +43,25 @@ function bounds(points) {
 const waterBounds=waters.map(w=>bounds(w.shape));
 const overlays=[-1,...waters.map((_,i)=>i)];
 
-export function waterBody(x,y) {
-  const index=waters.findIndex(({shape})=>contains(x/TILE,y/TILE,shape));
-  return index<0&&contains(x/TILE,y/TILE,outline)?null:index;
-}
+export {waterBody};
 
 export class IslandWater {
   constructor(terrain) {
     this.terrain=terrain;
+    this.seaMask=new Path2D();
+    this.seaMask.rect(-2048,-2048,24000,19500);
+    this.seaMask.addPath(terrain.land);
+    this.openWaterMask=new Path2D();
+    this.openWaterMask.rect(-2048,-2048,24000,19500);
+    for (const [l,t,r,b] of fishingDecks) this.openWaterMask.rect(l*TILE,t*TILE,(r-l)*TILE,(b-t)*TILE);
     const [x,y,right,bottom]=crossing.map(n=>n*TILE);
     // The bridge spans the river, so clip current streaks before drawing.
     this.bridgeCut={x,y:y-6,width:right-x,height:bottom-y+12};
+  }
+  clipFishingSurface(c,body) {
+    if (body===-1) c.clip(this.seaMask,'evenodd');
+    else { c.clip(this.terrain.land);c.clip(this.terrain.waters[body]); }
+    c.clip(this.openWaterMask,'evenodd');
   }
   draw(c,view,time,tiles,sprite,castTarget,showDeep) {
     const {x,y,width,height}=view;

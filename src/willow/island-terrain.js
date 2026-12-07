@@ -1,9 +1,9 @@
-import {TILE} from './content.js?v=f4f2b50d9b5e';
-import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=f4f2b50d9b5e';
-import {waterBody} from './island-water.js?v=f4f2b50d9b5e';
-import {noise} from './scenery.js?v=f4f2b50d9b5e';
-import {outline, regions, waters, crossing, sand, trails, buildings, markers, signs, yards, clearings,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=f4f2b50d9b5e';
+import {TILE} from './content.js?v=ce09adc30d9a';
+import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=ce09adc30d9a';
+import {waterBody} from './island-water.js?v=ce09adc30d9a';
+import {noise} from './scenery.js?v=ce09adc30d9a';
+import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, buildings, markers, signs, yards, clearings,
+  contains, isSand, isWater, regionAt} from './island-map.js?v=ce09adc30d9a';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
@@ -49,6 +49,13 @@ function pathFor(points,closed=true,radius=38) {
     path.quadraticCurveTo(...point,...roundEdge(point,next,radius));
   }
   if (closed) path.closePath();
+  return path;
+}
+function bankPath(points) {
+  const path=new Path2D();
+  path.moveTo(...scale(points[0]));
+  for (let i=1;i<points.length;i++) path.lineTo(...scale(points[i]));
+  path.closePath();
   return path;
 }
 export function paint(c,path,fill,width=0,stroke=fill) {
@@ -180,7 +187,7 @@ export class IslandTerrain {
     this.art=art;
     this.cache=new Map();
     this.geometryCache=new Map();
-    this.land=pathFor(outline);
+    this.land=bankPath(landBank);
     this.regions=regions.map(({shape})=>pathFor(shape));
     this.shore=sand.map(shape=>pathFor(shape,true,150));
     this.yards=yards.map(({x,y,rx,ry},i)=>pathFor(
@@ -188,7 +195,7 @@ export class IslandTerrain {
         const angle=j*Math.PI/9, edge=.88+noise(i+129,j)*.19;
         return [x+Math.cos(angle)*rx*edge,y+Math.sin(angle)*ry*edge];
       }),true,14));
-    this.waters=waters.map(({shape})=>pathFor(shape));
+    this.waters=inlandBanks.map(bankPath);
     this.stones=new Map();
     for (const stone of trails.flatMap(trailStones)) {
       const near=this.stones.get(Math.floor(stone.x/CHUNK)+','+Math.floor(stone.y/CHUNK))??[];

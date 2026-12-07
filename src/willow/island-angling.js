@@ -1,15 +1,14 @@
-import {TILE} from './content.js?v=f4f2b50d9b5e';
-import {markerById,available,regionAt,waters,contains,outline} from './island-map.js?v=f4f2b50d9b5e';
+import {TILE} from './content.js?v=ce09adc30d9a';
+import {markerById,available,regionAt,waterBody,fishingWaterBody} from './island-map.js?v=ce09adc30d9a';
 
 const lakes=['pond-fish','lily-fish','fern-fish','river-fish','shell-fish'];
 const directions=Array.from({length:24},(_,i)=>[Math.cos(i*Math.PI/12),Math.sin(i*Math.PI/12)]);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const limit=s=>s.gear?.rod?370:s.request>0?320:270;
 
-function waterAt({x,y}) {
-  const body=waters.findIndex(w=>contains(x/TILE,y/TILE,w.shape));
-  if (body>=0) return lakes[body];
-  return contains(x/TILE,y/TILE,outline)?null:'sea';
+function waterAt({x,y},fishable=false) {
+  const body=fishable?fishingWaterBody(x,y):waterBody(x,y);
+  return body===-1?'sea':body===null?null:lakes[body];
 }
 
 export function movingSchool(marker,age) {
@@ -18,7 +17,7 @@ export function movingSchool(marker,age) {
   const [x,y]=[(tx+.5)*TILE,(ty+.5)*TILE];
   const phase=age/5100+tx*.13;
   const point={x:x+Math.cos(phase)*34,y:y+Math.sin(phase*.86)*15};
-  return waterAt(point)===waterAt({x,y})?point:{x,y};
+  return waterAt(point,true)&&waterAt(point,true)===waterAt({x,y},true)?point:{x,y};
 }
 
 export function closeToSchool(aim,marker,age) {
@@ -47,10 +46,12 @@ export function timedAim(s,aim,accuracy) {
 
 export function wetReelPoint(from,to,bodyAt) {
   const body=bodyAt(...from);
-  for (let n=1;n<=16;n++) {
-    const ratio=n/16, point=[from[0]+(to[0]-from[0])*ratio,from[1]+(to[1]-from[1])*ratio];
+  if (body===null) return null;
+  const steps=Math.max(1,Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1])/3));
+  for (let n=1;n<=steps;n++) {
+    const ratio=n/steps, point=[from[0]+(to[0]-from[0])*ratio,from[1]+(to[1]-from[1])*ratio];
     if (bodyAt(...point)!==body) {
-      const previous=(n-1)/16;
+      const previous=(n-1)/steps;
       return [from[0]+(to[0]-from[0])*previous,from[1]+(to[1]-from[1])*previous];
     }
   }
@@ -60,7 +61,7 @@ export function wetReelPoint(from,to,bodyAt) {
 export function aimCast(s,point) {
   const range=distance(s.player,point);
   if (!Number.isFinite(range) || range<18 || range>limit(s)) return null;
-  const body=waterAt(point);
+  const body=waterAt(point,true);
   const target=markerById[body==='sea'?(s.afloat?'offshore-fish':regionAt(s.player.x,s.player.y)===3?'shell-fish':'cove-fish'):body];
   if (!target || !available(target,s.flags)) return null;
   // Reject water across a strip of land once the line has already crossed the shore.
