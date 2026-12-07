@@ -1,17 +1,17 @@
-import {Renderer} from './render.js?v=ce09adc30d9a';
-import {noise} from './scenery.js?v=ce09adc30d9a';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=ce09adc30d9a';
-import {TILE} from './content.js?v=ce09adc30d9a';
-import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody} from './island-map.js?v=ce09adc30d9a';
-import {IslandTerrain, paint, oval,steppingStones,treeKey} from './island-terrain.js?v=ce09adc30d9a';
-import {breeze,brushBend} from './island-breeze.js?v=ce09adc30d9a';
-import {islandWeather} from './island-weather.js?v=ce09adc30d9a';
-import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=ce09adc30d9a';
-import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=ce09adc30d9a';
-import {tractorArt,tractorPose} from './island-tractor.js?v=ce09adc30d9a';
-import {cabinView,closeFixture,inCabin} from './island-cabin.js?v=ce09adc30d9a';
-import {IslandWater} from './island-water.js?v=ce09adc30d9a';
-import {goods,phase,HOUR,activityVisible} from './island-state.js?v=ce09adc30d9a';
+import {Renderer} from './render.js?v=b77f1ffc333c';
+import {noise} from './scenery.js?v=b77f1ffc333c';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=b77f1ffc333c';
+import {TILE} from './content.js?v=b77f1ffc333c';
+import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody} from './island-map.js?v=b77f1ffc333c';
+import {IslandTerrain, paint, oval,steppingStones,treeKey} from './island-terrain.js?v=b77f1ffc333c';
+import {breeze,brushBend} from './island-breeze.js?v=b77f1ffc333c';
+import {islandWeather} from './island-weather.js?v=b77f1ffc333c';
+import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=b77f1ffc333c';
+import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=b77f1ffc333c';
+import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=b77f1ffc333c';
+import {cabinView,closeFixture,inCabin} from './island-cabin.js?v=b77f1ffc333c';
+import {IslandWater} from './island-water.js?v=b77f1ffc333c';
+import {goods,phase,HOUR,activityVisible} from './island-state.js?v=b77f1ffc333c';
 
 const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
   island-farmer-field island-farmer-water island-farmer-fishing island-farmer-shears island-farmer-wheat
@@ -24,7 +24,7 @@ const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-wa
   island-cel-can island-cel-rod island-cel-bag island-cel-sprout
   island-ui-gold island-ui-sage island-ui-lilac island-ui-coins island-ui-tile
   island-tool-axe island-tree-stump island-wood-stack island-wind-leaf island-wind-grass island-mint-grass island-dune-grass island-shore-shells island-fish-sign`;
-export const islandArt=[...new Set([...sceneArt.split(/\s+/),...tractorArt,...expeditionArt,...steppingStones,...Object.values(goods).map(item=>item.art)])];
+export const islandArt=[...new Set([...sceneArt.split(/\s+/),...tractorArt,...tractorArt.map(id=>id.replace('tractor-','tractor-rider-')),...expeditionArt,...steppingStones,...Object.values(goods).map(item=>item.art)])];
 const carryArt={
   seed:[31,.416,.49],can:[43,.46,.17,true],rod:[54,.18,.84],axe:[65,.20,.78,false,'island-tool-axe'],
 };
@@ -220,10 +220,10 @@ export class IslandRenderer extends Renderer {
       cast,effect,reduced:s.settings.reduced,tool:app.activeTool});
     const parked=s.tractor;
     if (!parked.riding && visible(parked.x,parked.y,105)) {
-      queue.push({y:parked.y,draw:()=>this.drawTractor(parked,false)});
+      queue.push({y:parked.y,draw:()=>this.drawTractor(parked,false,0,app.tractorTravel)});
     }
     queue.push({y,draw:()=>{
-      if (parked.riding) this.drawTractor(s.player,true,t&&app.moving?t:0);
+      if (parked.riding) this.drawTractor(s.player,true,t&&app.moving?t:0,app.tractorTravel);
       else if (s.afloat) {
         const bob=t?Math.sin(t/660)*2:0;
         if (app.moving) {
@@ -436,11 +436,11 @@ export class IslandRenderer extends Renderer {
     c.beginPath();c.roundRect(x,y,w,h,14);c.stroke();
     this.label(deep?'Deep water':'Near the surface',x+w/2,y+h-12,{size:13,background:'#1e4663'});
   }
-  drawTractor(point,riding,time=0) {
+  drawTractor(point,riding,time=0,travel=0) {
     const {x,y,facing}=point,c=this.ctx;
     const steering=tractorPose(point), art=this.art.get(steering.id);
     const factor=Math.min(90/art.width,81/art.height);
-    const w=art.width*factor,h=art.height*factor;
+    const w=art.width*factor;
     const bounce=time?Math.sin(time/68)*1.1:0;
     this.shadow(x,y,w*.95,.22);
     if (time) for (let i=0;i<3;i++) {
@@ -450,13 +450,52 @@ export class IslandRenderer extends Renderer {
       oval(c,x+back*(23+28*k)+(i-1)*7,y+trail*(8+16*k)-2*k,2+4*k,1.4+2*k,
         'rgba(238,218,180,'+(.33*(1-k))+')');
     }
-    this.sprite(steering.id,x,y+bounce,w,h,1,steering.flip);
-    if (!riding) return;
-    const rider=farmerFrame({facing,moving:false,time:0,reduced:true});
-    const image=this.art.get(rider.id);
-    const px=x+w*steering.seatX,py=y+bounce-h*steering.seatY+14;
-    c.save();c.translate(px,py);c.scale(rider.flip?-.47:.47,.47);
-    c.drawImage(image,0,rider.row*160+22,160,82,-76,-82,160,82);
+    c.save();
+    c.translate(x,y+bounce);c.scale(steering.flip?-factor:factor,factor);
+    c.translate(-art.width/2,-art.height);
+    c.drawImage(art,0,0);
+    if (riding) {
+      const driver=this.art.get(steering.riderId);
+      const [seatX,seatY,size]=steering.rider;
+      const width=size*driver.width/driver.height;
+      c.drawImage(driver,seatX-width/2,seatY-size,width,size);
+      for (const layer of [steering.front,steering.steering]) {
+        if (!layer) continue;
+        c.save();c.beginPath();c.moveTo(...layer[0]);
+        for (const point of layer.slice(1)) c.lineTo(...point);
+        c.closePath();c.clip();c.drawImage(art,0,0);c.restore();
+      }
+    }
+    for (const wheel of steering.wheels) this.drawTractorWheel(wheel,travel,factor);
+    c.restore();
+  }
+  drawTractorWheel(wheel,travel,factor) {
+    const {ctx:c}=this,{x,y,rx,ry,hub,tilt=0,treadDirection=1}=wheel;
+    const phase=wheelTurn(travel,ry*factor);
+    c.save();c.translate(x,y);c.rotate(tilt);c.scale(rx,ry);
+    c.beginPath();c.arc(0,0,.94,0,Math.PI*2);c.clip();
+    if (hub) {
+      c.rotate(phase);
+      for (let i=0;i<8;i++) {
+        const angle=i*Math.PI/4;
+        const px=Math.cos(angle),py=Math.sin(angle);
+        c.strokeStyle='#86818cbd';c.lineWidth=.057;c.lineCap='round';
+        c.beginPath();c.moveTo(px*.80-py*.10,py*.80+px*.10);
+        c.lineTo(px*.91,py*.91);c.stroke();
+      }
+      for (let i=0;i<5;i++) {
+        const angle=i*Math.PI*.4;
+        oval(c,Math.cos(angle)*hub*.68,Math.sin(angle)*hub*.68,.039,.039,'#8c6647');
+      }
+    } else {
+      const steps=phase*7/Math.PI*treadDirection;
+      const slide=steps-Math.floor(steps);
+      for (let i=0;i<7;i++) {
+        const y=(i+slide)*.33-1.13;
+        c.strokeStyle='#87828e8c';c.lineWidth=.067;c.beginPath();
+        c.moveTo(-.79,y-.09);c.lineTo(.08,y+.04);c.lineTo(.75,y-.01);c.stroke();
+      }
+    }
     c.restore();
   }
   drawCabin(app,time) {

@@ -12,7 +12,7 @@ import {requestStatus} from '../src/willow/island-requests.js';
 import {castFromShore,completeRequest} from '../src/willow/island-state.js';
 import {cabinFixtures,cabinStart,cabinWalkable} from '../src/willow/island-cabin.js';
 import {enterCabin,restInCabin,moveChestStack} from '../src/willow/island-state.js';
-import {tractorHome,tractorArt,tractorWalkable,tractorPose} from '../src/willow/island-tractor.js';
+import {tractorHome,tractorArt,tractorWalkable,tractorPose,wheelTurn} from '../src/willow/island-tractor.js';
 import {toggleTractor} from '../src/willow/island-state.js';
 import {offshore,boatWalkable} from '../src/willow/island-expedition.js';
 import {makeBait,dockUpgrade,sailExpedition,turnInExpedition,chopTree} from '../src/willow/island-state.js';
@@ -536,8 +536,21 @@ test('the tractor stays on land and uses the open river crossing',()=>{
   const bridge=walkTo({x:380*32,y:143*32},{x:394*32,y:143*32},flags,tractorWalkable);
   assert.ok(bridge.length);
   for (const facing of ['north','south','east','west','northeast','northwest','southeast','southwest']) {
-    assert.ok(tractorArt.includes(tractorPose({facing}).id));
+    const pose=tractorPose({facing});
+    assert.ok(tractorArt.includes(pose.id));
+    assert.match(pose.riderId,/^island-tractor-rider-/);
+    assert.ok(pose.rider.every(Number.isFinite));
   }
+});
+
+test('tractor wheels turn in proportion to distance and wheel size',()=>{
+  assert.equal(wheelTurn(0,10),0);
+  assert.equal(wheelTurn(5,10),.5);
+  assert.equal(wheelTurn(5,5),1);
+  assert.ok(Math.abs(wheelTurn(20*Math.PI,10))<1e-12);
+  const east=tractorPose({facing:'east'}), west=tractorPose({facing:'west'});
+  assert.equal(west.riderId,east.riderId);
+  assert.equal(west.flip,true);
 });
 
 

@@ -122,7 +122,7 @@ The original cutaway cabin looks down across the floor and opens toward the came
 
 ## Teal tractor
 
-ImageGen produced the original open-seat tractor matching the island’s cutouts. Five isolated PNGs cover east, southeast, south, northeast and north. Mirrored sprites supply the west-facing directions. The renderer places the farmer over the seat in each view.
+ImageGen produced the original open-seat tractor and five seated farmer poses. The east, southeast, south, northeast and north views each have their own PNGs. Mirroring supplies the west-facing directions. The fenders, dashboard and steering wheel overlap the driver at the correct depth. The wheels turn based on how far the tractor moves.
 
 ## Moonwater expedition
 
