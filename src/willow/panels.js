@@ -1,9 +1,9 @@
-import {crops,items,recipes,species,milestones,villagers,decor} from './content.js?v=a2122b7e1359';
-import {maps,nodes} from './maps.js?v=a2122b7e1359';
-import {artURL} from './art.js?v=a2122b7e1359';
+import {crops,items,recipes,species,milestones,villagers,decor} from './content.js?v=c6d1ee7a6804';
+import {maps,nodes} from './maps.js?v=c6d1ee7a6804';
+import {artURL} from './art.js?v=c6d1ee7a6804';
 import {
   availableQuests, canRing, canSkip, count, cyclePhase, DEFAULT_LOOK, has, plotPhase, recoverySeed, selectedGoal,
-} from './game.js?v=a2122b7e1359';
+} from './game.js?v=c6d1ee7a6804';
 
 export function el(tag,attrs={},...children) {
   const node=document.createElement(tag);

@@ -1,8 +1,8 @@
-import {items} from './content.js?v=a2122b7e1359';
-import {maps} from './maps.js?v=a2122b7e1359';
-import {selectedGoal} from './game.js?v=a2122b7e1359';
-import {button,el} from './panels.js?v=a2122b7e1359';
-import {SCENARIOS,DESTINATIONS,activeTimers,jumpPoint} from './playtest.js?v=a2122b7e1359';
+import {items} from './content.js?v=c6d1ee7a6804';
+import {maps} from './maps.js?v=c6d1ee7a6804';
+import {selectedGoal} from './game.js?v=c6d1ee7a6804';
+import {button,el} from './panels.js?v=c6d1ee7a6804';
+import {SCENARIOS,DESTINATIONS,activeTimers,jumpPoint} from './playtest.js?v=c6d1ee7a6804';
 
 const row=(...body)=>el('div',{class:'actions'},body);
 const section=(title,...body)=>el('section',{class:'playtest-section'},el('h3',{},title),body);

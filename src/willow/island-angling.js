@@ -1,5 +1,5 @@
-import {TILE} from './content.js?v=a2122b7e1359';
-import {markerById,available,regionAt,waterBody,fishingWaterBody} from './island-map.js?v=a2122b7e1359';
+import {TILE} from './content.js?v=c6d1ee7a6804';
+import {markerById,available,regionAt,waterBody,fishingWaterBody} from './island-map.js?v=c6d1ee7a6804';
 
 const lakes=['pond-fish','lily-fish','fern-fish','river-fish','shell-fish'];
 const directions=Array.from({length:24},(_,i)=>[Math.cos(i*Math.PI/12),Math.sin(i*Math.PI/12)]);
