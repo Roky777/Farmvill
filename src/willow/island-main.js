@@ -1,12 +1,12 @@
-import {Art,artURL} from './art.js?v=f3e9a17460b5';
-import {Sound} from './audio.js?v=f3e9a17460b5';
-import {clamp,joystick,worldPoint} from './engine.js?v=f3e9a17460b5';
-import {farmerHeading,straightenStick,stride,visualDuration} from './island-farmer.js?v=f3e9a17460b5';
-import {IslandRenderer,islandArt} from './island-render.js?v=f3e9a17460b5';
-import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=f3e9a17460b5';
-import {walkTo} from './island-walk.js?v=f3e9a17460b5';
+import {Art,artURL} from './art.js?v=3607bafc70b5';
+import {Sound} from './audio.js?v=3607bafc70b5';
+import {clamp,joystick,worldPoint} from './engine.js?v=3607bafc70b5';
+import {farmerHeading,straightenStick,stride,visualDuration} from './island-farmer.js?v=3607bafc70b5';
+import {IslandRenderer,islandArt} from './island-render.js?v=3607bafc70b5';
+import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=3607bafc70b5';
+import {walkTo} from './island-walk.js?v=3607bafc70b5';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,newIsland,readIsland,castAt,reel,interact,
-  trade,eat,sleep,tick,releaseCatch,firstSaleFish} from './island-state.js?v=f3e9a17460b5';
+  trade,eat,sleep,tick,releaseCatch,firstSaleFish,activityVisible,fishingPoint,cabinRewards,boatPrice,soundscapes} from './island-state.js?v=3607bafc70b5';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -59,6 +59,8 @@ export class IslandGame {
     byId('pause').hidden=true;
     this.frame.append(this.wake=button('Wake up',()=>this.wakeUp(),'island-wake primary'));
     this.wake.hidden=true;
+    this.action.before(this.deepCast=button('Cast deeper',()=>this.act(this.focus,'deep'),'island-deep-cast'));
+    this.deepCast.hidden=true;
     this.insideReady=false;
     this.tray=el('div',{class:'island-tray','aria-label':'Tools'});
     this.hud.querySelector('.bottom-bar').append(this.tray);
@@ -196,7 +198,7 @@ export class IslandGame {
   }
   tapWorld(event) {
     const {x,y}=worldPoint(this.canvas,this.view,event);
-    const nearby=markers.filter(m=>(m.type!=='seeds'||!this.s.seedsGiven)&&canInteract(this.s.player,m,this.s.flags)&&Math.hypot(x-m.x,y-m.y)<29)
+    const nearby=markers.filter(m=>activityVisible(this.s,m)&&(m.type!=='seeds'||!this.s.seedsGiven)&&canInteract(this.s.player,m,this.s.flags)&&Math.hypot(x-m.x,y-m.y)<29)
       .sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y));
     if (nearby.length && !this.cast) this.act(nearby[0]);
     else {
@@ -248,8 +250,10 @@ export class IslandGame {
     const dy=this.moving&&!this.s.settings.reduced?(direction.startsWith('south')?37:direction.startsWith('north')?-37:0):0;
     this.lookAhead.x+=(dx-this.lookAhead.x)*drift;
     this.lookAhead.y+=(dy-this.lookAhead.y)*drift;
-    const x=clamp(player.x-v.width*.50+this.lookAhead.x,0,ISLAND_WIDTH*32-v.width);
-    const y=clamp(player.y-v.height*.52+this.lookAhead.y,0,ISLAND_HEIGHT*32-v.height);
+    const [floatX,floatY]=this.cast?fishingPoint(markerById[this.cast.target],this.cast.depth):[player.x,player.y];
+    // Keep the float above the tool tray even when a cast reaches the far side of the screen.
+    const x=clamp(player.x-v.width*.50+this.lookAhead.x+(floatX-player.x)*.23,0,ISLAND_WIDTH*32-v.width);
+    const y=clamp(player.y-v.height*.52+this.lookAhead.y+Math.max(0,(floatY-player.y)*.43),0,ISLAND_HEIGHT*32-v.height);
     const blend=snap||this.s.settings.reduced?1:1-Math.exp(-delta/87);
     v.x+=(x-v.x)*blend;v.y+=(y-v.y)*blend;
   }
@@ -327,7 +331,7 @@ export class IslandGame {
   stepFocus() {
     const {player,flags}=this.s;
     const previous=this.focus;
-    const targets=markers.filter(m=>(m.type!=='seeds'||!this.s.seedsGiven)&&canInteract(player,m,flags)).sort((a,b)=>
+    const targets=markers.filter(m=>activityVisible(this.s,m)&&(m.type!=='seeds'||!this.s.seedsGiven)&&canInteract(player,m,flags)).sort((a,b)=>
       Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y));
     const distance=m=>Math.hypot(m.x-player.x,m.y-player.y);
     const pickup=targets.find(m=>m.type==='seeds');
@@ -342,6 +346,7 @@ export class IslandGame {
       case 'home': return s.time>=BEDTIME||!s.energy?'Sleep':'Cabin';
       case 'plot': return {empty:'Sow '+crops[this.preferredCrop(m)].name,dry:'Water',growing:'Growing',ready:'Harvest'}[phase(s,m.id)];
       case 'fish': return s.buckets[m.id]?'Collect catch':'Cast';
+      case 'basket': return s.basket===null?'Set tide basket':s.age<s.basket?'Basket soaking':'Check basket';
       case 'seeds': return 'Take seeds';
       case 'shop': return firstSaleFish(s)?'Sell fish · +'+goods[firstSaleFish(s)].price:'Trade with Mira';
       case 'clear': return 'Clear · '+m.cost+' coins';
@@ -391,19 +396,22 @@ export class IslandGame {
       focus?.type==='plot'?phase(s,focus.id)==='dry'?'can':'seed':this.activeTool;
     const picture=label==='Explore'||label==='Growing'?null:
       this.cast?'rod':focus?.type==='seeds'?'island-seed-basket':focus?.type==='shop'?(firstSaleFish(s)||'bag'):
+      focus?.type==='basket'?'island-tide-basket':focus?.type==='boat'?'island-cove-boat':
       focus?.type==='berry'?'berry':focus?.type==='plot'||focus?.type==='clear'||focus?.type==='fish'?active:null;
     const actionKey=label+':'+picture;
     if (this.actionKey!==actionKey) {
       this.actionKey=actionKey;
       this.action.replaceChildren(...(picture?[icon(picture)]:[]),document.createTextNode(label));
     }
-    this.action.disabled=label==='Explore'||label==='Growing'||this.dialog.open;
+    this.action.disabled=label==='Explore'||label==='Growing'||label==='Basket soaking'||this.dialog.open;
+    this.deepCast.hidden=!(s.sold && s.time<MIDNIGHT && !this.cast && !this.dialog.open &&
+      focus?.deep && !s.buckets[focus.id]);
     this.tray.querySelectorAll('button').forEach(b=>{
       const pressed=String(b.dataset.tool===active);
       if (b.getAttribute('aria-pressed')!==pressed) b.setAttribute('aria-pressed',pressed);
     });
   }
-  act(target=this.focus) {
+  act(target=this.focus,depth='shallow') {
     if (this.s.wake || this.upright || this.dialog.open) return;
     this.sound.unlock(this.s.settings,this.area());
     this.route=[];
@@ -416,19 +424,23 @@ export class IslandGame {
       this.accept(result,markerById[cast.target]);
       return;
     }
-    if (!target || !canInteract(this.s.player,target,this.s.flags)) return;
+    if (!target || !activityVisible(this.s,target) || !canInteract(this.s.player,target,this.s.flags)) return;
     if (target.type==='shop') {
       const fish=firstSaleFish(this.s);
-      if (fish) return this.accept(trade(this.s,'sell',fish),target);
+      if (fish) {
+        const result=trade(this.s,'sell',fish);
+        if (result.ok) result.message+=' · Try a deeper cast next!';
+        return this.accept(result,target);
+      }
       return this.show('shop');
     }
     if (target.type==='clear') return this.show('clear',target);
     if (target.type==='fish'&&this.s.buckets[target.id]) return this.show('catch',target);
     if (target.type==='fish') {
-      this.cast=castAt(this.s,target.id);
+      this.cast=castAt(this.s,target.id,depth);
       this.resetInput();
       if (this.cast) {
-        const [x,y]=target.float.map(n=>(n+.5)*32);
+        const [x,y]=fishingPoint(target,depth);
         this.s.player.facing=farmerHeading(x-this.s.player.x,y-this.s.player.y,this.s.player.facing);
         this.effect=null;
       }
@@ -449,14 +461,17 @@ export class IslandGame {
   }
   accept(result,target) {
     if (result.ok) {
-      if (target && result.effect!=='reel') {
+      if (result.travel) {
+        this.resetInput();this.updateView(true);this.stepFocus();
+      }
+      if (target && !result.travel && result.effect!=='reel') {
         const {player}=this.s;
         const dx=target.x-player.x,dy=target.y-player.y;
         if (Math.hypot(dx,dy)>8) player.facing=farmerHeading(dx,dy,player.facing);
       }
       const effect=target?.type==='clear'?'clear':result.effect;
       const duration=visualDuration(effect);
-      this.effect={effect,target,item:result.item,crop:result.crop,duration,until:this.s.age+duration};
+      this.effect={effect,target:result.travel?undefined:target,item:result.item,origin:result.origin,crop:result.crop,duration,until:this.s.age+duration};
       this.sound.play(result.effect,this.s.settings);
       this.save();
     }
@@ -584,9 +599,34 @@ export class IslandGame {
       buy.append(tile);
     }
     this.body.append(el('h3',{},'Buy'),buy);
+    const upgrades=el('div',{class:'island-shop-row'});
+    if (s.sold) for (const [id,reward] of Object.entries(cabinRewards)) {
+      if (s.decor[id] || !s.bag[reward.fish]) continue;
+      const tile=button(reward.name+' · 1 '+goods[reward.fish].name,()=>tradeAction('decorate',id),'island-shop-buy');
+      tile.prepend(icon(reward.art));
+      upgrades.append(tile);
+    }
+    if (s.flags['shell-path'] && !s.boat) {
+      const boat=button('Beach boat · '+boatPrice+' coins',()=>tradeAction('boat'),'island-shop-buy');
+      boat.prepend(icon('island-cove-boat'));
+      upgrades.append(boat);
+    }
+    if (upgrades.childElementCount) this.body.append(el('h3',{},'Island upgrades'),upgrades);
     if (s.energy<=15&&!s.bag.berry&&!s.bag.bread&&s.breadDay!==s.day) this.body.append(button('Free bread',()=>tradeAction('bread')));
   }
   settings() {
+    const soundscape=el('select');
+    for (const [id,title] of Object.entries(soundscapes)) soundscape.append(el('option',{value:id},title));
+    soundscape.value=this.s.settings.soundscape;
+    soundscape.onchange=()=>{
+      this.s.settings.soundscape=soundscape.value;
+      this.sound.unlock(this.s.settings,this.area());
+      this.sound.sync(this.s.settings,this.area());
+      this.save();
+    };
+    const soundtrack=el('label',{class:'field'},'Soundtrack');
+    soundtrack.append(soundscape);
+    this.body.append(soundtrack);
     for (const [id,title] of [['music','Music'],['effects','Sound effects'],['assist','Easier fishing'],['reduced','Reduced motion']]) {
       const label=el('label',{class:'field'},title);
       const range=id==='music'||id==='effects';

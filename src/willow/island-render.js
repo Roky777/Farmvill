@@ -1,18 +1,19 @@
-import {Renderer} from './render.js?v=f3e9a17460b5';
-import {noise} from './scenery.js?v=f3e9a17460b5';
-import {farmerFrame,castRelease,stride} from './island-farmer.js?v=f3e9a17460b5';
-import {TILE} from './content.js?v=f3e9a17460b5';
-import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=f3e9a17460b5';
-import {IslandTerrain, paint, oval} from './island-terrain.js?v=f3e9a17460b5';
-import {breeze,brushBend} from './island-breeze.js?v=f3e9a17460b5';
-import {IslandWater} from './island-water.js?v=f3e9a17460b5';
-import {goods,phase,HOUR} from './island-state.js?v=f3e9a17460b5';
+import {Renderer} from './render.js?v=3607bafc70b5';
+import {noise} from './scenery.js?v=3607bafc70b5';
+import {farmerFrame,castRelease,stride} from './island-farmer.js?v=3607bafc70b5';
+import {TILE} from './content.js?v=3607bafc70b5';
+import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=3607bafc70b5';
+import {IslandTerrain, paint, oval} from './island-terrain.js?v=3607bafc70b5';
+import {breeze,brushBend} from './island-breeze.js?v=3607bafc70b5';
+import {IslandWater} from './island-water.js?v=3607bafc70b5';
+import {goods,phase,HOUR,activityVisible,fishingPoint} from './island-state.js?v=3607bafc70b5';
 
-export const islandArt=('island-cabin island-grass-texture island-trail-texture island-sand-texture island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle island-farmer-field island-farmer-water island-farmer-fishing island-farmer-shears island-farmer-wheat island-farmer-hands island-cabin-wake house shop mira wheat carrot strawberry pumpkin '+
-  'island-grass-sweep island-grass-seedheads island-grass-flowers island-jungle-leaves island-jungle-vines island-jungle-palm wheat0 wheat1 wheat2 carrot0 carrot1 carrot2 strawberry0 strawberry1 strawberry2 pumpkin0 pumpkin1 pumpkin2 '+
-  'island-jetty island-reeds island-lilies island-driftwood island-signpost island-market-display soil wet seed can bag board berry bread bramble dreamOak dreamWillow dreamCherry alder peachTree hydrangea '+
-  'dreamGrass dreamGrassAlt clover poppies lupines buttercups mintFescue freshFern mossRock creekPebbles bridge reed fence '+
-  'island-sandfish island-minnow island-goldfish island-tidefish island-shore-crab island-sea-bean island-sea-bean-seed island-seed-basket shrub bird bee wood sunnyfish stripefin pebblefish wheatSeed carrotSeed strawberrySeed pumpkinSeed rod shears').split(' ');
+export const islandArt=('island-cabin island-grass-texture island-trail-texture island-sand-texture island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle island-farmer-field island-farmer-water island-farmer-fishing island-farmer-shears island-farmer-wheat island-farmer-hands island-cabin-wake island-cove-house island-cove-shop island-cove-boat island-cove-flowerbox island-tide-basket island-cove-chime mira wheat carrot strawberry pumpkin '+
+  'island-grass-seedheads island-cel-grass island-cel-leaves island-cel-canopy island-jungle-palm wheat0 wheat1 wheat2 carrot0 carrot1 carrot2 strawberry0 strawberry1 strawberry2 pumpkin0 pumpkin1 pumpkin2 '+
+  'island-jetty island-reeds island-lilies island-driftwood island-signpost island-market-display soil wet seed can bag board berry bread bramble island-cel-oak dreamWillow island-cel-blossom alder hydrangea '+
+  'dreamGrass dreamGrassAlt clover poppies lupines buttercups mintFescue island-cel-fern mossRock creekPebbles bridge reed fence '+
+  'island-sea-bean island-sea-bean-seed island-seed-basket shrub bird bee wood wheatSeed carrotSeed strawberrySeed pumpkinSeed rod shears')
+  .split(' ').concat(Object.values(goods).filter(item=>item.art?.startsWith('island-catch-')).map(item=>item.art));
 const scale=point=>point.map(n=>n*TILE);
 function visibleWorld(view) {
   return (x,y,pad=80)=>x>=view.x-pad&&x<=view.x+view.width+pad&&y>=view.y-pad&&y<=view.y+view.height+pad;
@@ -35,16 +36,16 @@ export class IslandRenderer extends Renderer {
       this.cabinFarmer(app,time);
       return;
     }
-    c.fillStyle='#3ba6be';c.fillRect(0,0,w,h);
+    c.fillStyle='#4b80b6';c.fillRect(0,0,w,h);
     c.save();c.translate(-view.x,-view.y);
     const tiles=this.terrain.prepare(view), visible=visibleWorld(view);
     for (const tile of tiles) c.drawImage(tile.image,tile.x,tile.y);
-    this.water.draw(c,view,t,tiles,(...args)=>this.sprite(...args),cast?.target);
+    this.water.draw(c,view,t,tiles,(...args)=>this.sprite(...args),cast?.target,s.sold);
     const [lx,,rx,bottom]=jetty, jx=(lx+rx)*TILE/2,jy=(bottom+.48)*TILE;
     if (visible(jx,jy)) this.sprite('island-jetty',jx,jy,89,114);
     const open=openRegion(s.flags);
     for (let i=open+1;i<this.terrain.regions.length;i++) {
-      c.save();c.clip(this.terrain.land);paint(c,this.terrain.regions[i],'#255137a1');c.restore();
+      c.save();c.clip(this.terrain.land);paint(c,this.terrain.regions[i],'#264f65a1');c.restore();
     }
     const queue=[];
     for (const tile of tiles) for (const p of tile.plants) if (visible(p.x,p.y,Math.max(100,p.w*1.4))) {
@@ -56,7 +57,7 @@ export class IslandRenderer extends Renderer {
         const overhead=canopy&&Math.abs(s.player.x-p.x)<p.w*.53&&s.player.y<p.y&&s.player.y>p.y-p.w*1.2;
         if (p.kind==='crab') {
           const step=t?Math.sin(t/980+p.phase)*11:0;
-          this.sprite('island-shore-crab',p.x+step,p.y,p.w,p.w,1,step<0);
+          this.sprite(goods.shorecrab.art,p.x+step,p.y,p.w,p.w,1,step<0);
         } else {
           const touch=['grass','meadow'].includes(p.kind)?brushBend(s.player,p,app.moving):0;
           this.windPlant(p,p.kind==='rock'?0:t,hidden?.61:overhead?.32:1,touch);
@@ -68,8 +69,8 @@ export class IslandRenderer extends Renderer {
       if (!visible(x,y,width)) continue;
       queue.push({y,draw:()=>{
         this.shadow(x,y,width);
-        this.sprite(art,x,y,width);
-        if (art==='shop') this.label('Mira’s shop',x,y-width*.64,{size:13,background:'#567447'});
+        this.sprite('island-cove-'+art,x,y,width);
+        if (art==='shop') this.label('Mira’s shop',x,y-width-11,{size:13,background:'#3b6664'});
       }});
     }
     for (const {tile,label} of signs) {
@@ -91,6 +92,7 @@ export class IslandRenderer extends Renderer {
       [125.1,260.25,'island-reeds',61],[130.1,262.4,'island-reeds',54],[140.2,253.25,'island-market-display',60],
       [56.95,147.75,'island-reeds',58],[61.4,148,'island-reeds',63],[179,108.15,'island-reeds',59],
       [154.9,80,'island-reeds',50],[122.6,356.2,'island-driftwood',79],
+      [114,355.5,'creekPebbles',52],[125,362,'island-cel-fern',55],[113.7,354.8,'island-cel-fern',42],
     ]) {
       const [x,y]=scale([tx,ty]);
       if (visible(x,y) && regionAt(x,y)<=open) queue.push({y,draw:()=>{
@@ -99,7 +101,11 @@ export class IslandRenderer extends Renderer {
         else this.sprite(id,x,y,w);
       }});
     }
-    for (const m of markers) if (available(m,s.flags)&&visible(m.x,m.y)) {
+    for (const [id,tx,ty,w] of [['flowerbox',96.2,249.5,56],['chime',95.7,247.6,29]]) {
+      const [x,y]=scale([tx,ty]);
+      if (s.decor[id]&&visible(x,y)) queue.push({y:y+95,draw:()=>this.sprite('island-cove-'+id,x,y,w)});
+    }
+    for (const m of markers) if (activityVisible(s,m)&&available(m,s.flags)&&visible(m.x,m.y)) {
       const {x,y}=m;
       if (m.type==='plot') {
         const p=phase(s,m.id), bed=s.beds[m.id];
@@ -125,6 +131,15 @@ export class IslandRenderer extends Renderer {
         this.sprite(s.buckets[m.id]?'bag':'rod',x+19,y-3,26,33);
         if (!s.buckets[m.id] && ['pond-fish','cove-fish','lily-fish'].includes(m.id)) this.label(m.name,x,y+24,{size:12,background:'#527c72'});
         if (s.buckets[m.id]) this.sprite(goods[s.buckets[m.id]].art??s.buckets[m.id],x+18,y-22,17);
+      }});
+      else if (m.type==='basket') queue.push({y,draw:()=>{
+        this.sprite('island-tide-basket',x,y+5,43);
+        if (s.basket!==null && s.basket<=s.age) this.sprite(goods.sandfish.art,x,y-21,24);
+        else if (s.basket!==null) oval(c,x,y-17,3,3,'#f8e4a0');
+      }});
+      else if (m.type==='boat') queue.push({y,draw:()=>{
+        const drift=t?Math.sin(t/850)*2.2:0;
+        this.sprite('island-cove-boat',x-26,y+29+drift,86);
       }});
       else if (m.type==='clear') queue.push({y,draw:()=>{
         this.sprite('bramble',x,y+7,53);
@@ -163,7 +178,7 @@ export class IslandRenderer extends Renderer {
     const reward=app.effect;
     if (reward?.item && reward.target && s.age<reward.until) {
       const k=s.settings.reduced?1:1-(reward.until-s.age)/reward.duration;
-      const [x,y]=scale(reward.target.float.map(n=>n+.5));
+      const [x,y]=reward.origin??[reward.target.x,reward.target.y];
       const progress=1-Math.pow(1-k,2);
       this.sprite(goods[reward.item].art??reward.item,x+(s.player.x-x)*progress,
         y+(s.player.y-y)*progress-37-Math.sin(Math.PI*progress)*60,37);
@@ -181,7 +196,7 @@ export class IslandRenderer extends Renderer {
     const showingAction=app.effect?.target?.id===focus?.id&&app.effect?.until>s.age;
     if (focus && !cast && !app.dialog.open && !showingAction) {
       const home=focus.type==='home'&&s.time<HOUR*14&&s.energy>0;
-      if (!home) this.label(app.label(focus),focus.x,focus.y-46,{size:14});
+      if (!home) this.label(focus.type==='boat'?'Boat':app.label(focus),focus.x,focus.y-46,{size:14});
     }
     c.restore();
     if (app.guide && !app.dialog.open && !cast) this.drawGuide(app.guide,s,view,t);
@@ -253,8 +268,8 @@ export class IslandRenderer extends Renderer {
       return;
     }
     const night=c.createLinearGradient(0,0,width,height);
-    night.addColorStop(0,'rgba(29,41,99,'+(dusk*.40)+')');
-    night.addColorStop(.65,'rgba(56,47,114,'+(dusk*.34)+')');
+    night.addColorStop(0,'rgba(39,46,103,'+(dusk*.40)+')');
+    night.addColorStop(.65,'rgba(73,49,111,'+(dusk*.34)+')');
     night.addColorStop(1,'rgba(40,56,103,'+(dusk*.42)+')');
     c.fillStyle=night;c.fillRect(0,0,width,height);
     const visible=visibleWorld(view);
@@ -353,7 +368,7 @@ export class IslandRenderer extends Renderer {
     c.restore();
   }
   drawCast(cast,s,t) {
-    const c=this.ctx, [endX,endY]=scale(markers.find(m=>m.id===cast.target).float.map(n=>n+.5));
+    const c=this.ctx, [endX,endY]=fishingPoint(markerById[cast.target],cast.depth);
     const dir=s.player.facing.endsWith('west')?-1:1;
     const elapsed=s.age-cast.started;
     if (t&&elapsed<castRelease) return;
@@ -365,10 +380,10 @@ export class IslandRenderer extends Renderer {
     const bite=s.age>=cast.bite, bob=t&&flight===1?Math.sin(t/190)*(bite?4:1.5):0;
     c.strokeStyle='#fff7d8';c.lineWidth=1.6;c.beginPath();
     c.moveTo(startX,startY);c.quadraticCurveTo((startX+x)/2,Math.min(y,startY)-29,x,y+bob);c.stroke();
-    oval(c,x,y+bob,5,6,bite?'#ffed96':'#ec6946');
+    oval(c,x,y+bob,5,6,bite?'#ffed96':cast.depth==='deep'?'#c3a4f1':'#ec6946');
     if (bite) for (const [rx,ry] of [[13,6],[21,9]]) {
       c.beginPath();c.ellipse(x,y+bob,rx,ry,0,0,Math.PI*2);c.stroke();
     }
-    if (flight===1) this.label(bite?'Reel!':'Watch the bobber',x,y-29,{size:15});
+    if (flight===1) this.label(bite?'Reel!':(cast.depth==='deep'?'Watch the lilac bobber':'Watch the bobber'),x,y-29,{size:15});
   }
 }

@@ -1,5 +1,5 @@
-import {HOME, center, crops, species, items, recipes, quests, templates, milestones, villagers, decor, minutes, TILE} from './content.js?v=1c22edcaf573';
-import {maps, nodes, canReach, validPlacement, footClear, validateMaps} from './maps.js?v=1c22edcaf573';
+import {HOME, center, crops, species, items, recipes, quests, templates, milestones, villagers, decor, minutes, TILE} from './content.js?v=3607bafc70b5';
+import {maps, nodes, canReach, validPlacement, footClear, validateMaps} from './maps.js?v=3607bafc70b5';
 
 export const DEFAULT_LOOK = {hair:0,skin:1,shirt:0};
 export const DEFAULT_SETTINGS = {music:.4,effects:.55,reduced:false,assist:false,help:true};

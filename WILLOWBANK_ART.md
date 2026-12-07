@@ -99,3 +99,14 @@ The built-in image tool produced the six transparent PNGs used for the wind mead
 Meadows are placed a little back from paths. The taller grass bends in several bands from its roots to its tips. Jungle plants cluster in pockets around Starter Cove and fill in around Fern Hollow. Overlapping foliage fades near the player. Warm shafts of light, drifting pollen and dusk fireflies keep the clearings luminous.
 
 The farmer has separate north and south idle and walk sheets. The built-in image tool used the established farmer as a reference and generated straight-on and straight-back views in the game's palette. The walk prompt requested eight phases with alternate boot contacts. The atlas mirrors its second half to preserve alternating steps and uses the same 160 × 160 cells and foot anchor as the diagonal and profile sheets.
+
+## Blue-water island palette
+
+Reference colors come from the [Orion Blue review](https://youtu.be/X3MzvQUm61Y) and [official screenshots](https://store.steampowered.com/app/4264000/Orion_Blue/). Willowbank uses blue offshore water, aqua shallows, jade jungle shadows, lavender flowers and evening light, and peach for the paths and cabin roof. Original ImageGen cutouts use smooth outlines and a few flat shades so they read clearly on a phone. Crop the sheets to alpha and export individual PNGs.
+
+| Prompt set | Runtime export |
+| --- | --- |
+| Rounded peach-roof cabin, teal produce stall and striped skiff, viewed from the island's elevated camera | `island-cove-house.png`, `island-cove-shop.png`, `island-cove-boat.png` |
+| Lilac and peach flower box, woven tide basket and gold chime with a lilac ribbon | `island-cove-flowerbox.png`, `island-tide-basket.png`, `island-cove-chime.png` |
+| Bright green shade tree, jade vine canopy, lilac blossom tree, tropical leaves, flowering grass and short fern | `island-cel-*.png` |
+| Shallow, deep and tidal catches with distinct silhouettes, warm fins, aqua, and periwinkle markings | `island-catch-*.png` |

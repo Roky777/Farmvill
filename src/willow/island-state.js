@@ -1,4 +1,5 @@
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=aee7a0551ade';
+import {TILE} from './content.js?v=3607bafc70b5';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=3607bafc70b5';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -11,14 +12,14 @@ export const crops={
   seaBean:{name:'Sea bean',cost:6,price:6,ms:70_000,art:'island-sea-bean',seedArt:'island-sea-bean-seed'},
 };
 export const goods={
-  sunnyfish:{name:'Sunnyfish',price:8},
-  sandfish:{name:'Sandfish',price:6,art:'island-sandfish'},
-  minnow:{name:'Minnow',price:5,art:'island-minnow'},
-  goldfish:{name:'Goldfish',price:9,art:'island-goldfish'},
-  pebblefish:{name:'Pebblefish',price:8},
-  stripefin:{name:'Stripefin',price:12},
-  tidefish:{name:'Tidepool fish',price:11,art:'island-tidefish'},
-  shorecrab:{name:'Shore crab',price:13,art:'island-shore-crab'},
+  sunnyfish:{name:'Sunnyfish',price:8,art:'island-catch-sunnyfish'},
+  sandfish:{name:'Sandfish',price:6,art:'island-catch-sandfish'},
+  minnow:{name:'Minnow',price:5,art:'island-catch-minnow'},
+  goldfish:{name:'Goldfish',price:9,art:'island-catch-goldfish'},
+  pebblefish:{name:'Pebblefish',price:8,art:'island-catch-pebblefish'},
+  stripefin:{name:'Stripefin',price:12,art:'island-catch-stripefin'},
+  tidefish:{name:'Tidepool fish',price:11,art:'island-catch-tidefish'},
+  shorecrab:{name:'Shore crab',price:13,art:'island-catch-shorecrab'},
   berry:{name:'Wild berry',price:3,energy:20},
   bread:{name:'Bread',price:4,cost:5,energy:35},
 };
@@ -29,13 +30,26 @@ for (const [id,crop] of Object.entries(crops)) {
 export const firstSaleFish=s=>!s.sold && Object.keys(s.bag).find(id=>
   ['sunnyfish','sandfish','minnow','goldfish','pebblefish','stripefin','tidefish','shorecrab'].includes(id));
 
+export const cabinRewards={
+  flowerbox:{name:'Flower box',fish:'goldfish',art:'island-cove-flowerbox'},
+  chime:{name:'Shell chime',fish:'tidefish',art:'island-cove-chime'},
+};
+export const boatPrice=20;
+export const soundscapes={island:'By location',music:'Soft music',shore:'Shore sounds'};
+export function activityVisible(s,m) {
+  return (!m.afterSale||s.sold) && (!m.boat||s.boat);
+}
+export function fishingPoint(marker,depth) {
+  return (depth==='deep'?marker.deep.float:marker.float).map(n=>(n+.5)*TILE);
+}
+
 export const cropRegion={wheat:0,carrot:0,strawberry:1,pumpkin:2,seaBean:3};
 export const tools=['seed','can','rod','shears'];
 export function newIsland() {
   return {version:1,mapRevision:MAP_REVISION,wake:true,player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
-    bag:{},seedsGiven:false,beds:{},grown:{},flags:{},catches:{},buckets:{},berries:{},
+    bag:{},seedsGiven:false,beds:{},grown:{},flags:{},catches:{},buckets:{},berries:{},deepCatches:{},decor:{},basket:null,boat:false,
     sold:false,watered:false,harvested:false,breadDay:0,seed:'wheat',tools:[...tools],
-    settings:{music:.26,effects:.48,reduced:false,assist:false}};
+    settings:{music:.26,effects:.48,reduced:false,assist:false,soundscape:'island'}};
 }
 const nonnegative=n=>Number.isFinite(n)&&n>=0;
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
@@ -55,12 +69,18 @@ export function readIsland(storage) {
           (bed.ready===null || nonnegative(bed.start)&&nonnegative(bed.ready)&&bed.ready>bed.start)) ||
         !record(s.grown,(id,v)=>Object.hasOwn(crops,id)&&v===true) ||
         !record(s.catches,(id,n)=>markerById[id]?.type==='fish'&&integer(n)) ||
-        !record(s.buckets,(id,item)=>markerById[id]?.catches?.includes(item)) ||
+        !record(s.buckets,(id,item)=>markerById[id]?.catches?.includes(item)||markerById[id]?.deep?.catches.includes(item)) ||
+        !record(s.deepCatches??{},(id,n)=>!!markerById[id]?.deep&&integer(n)) ||
+        !record(s.decor??{},(id,v)=>Object.hasOwn(cabinRewards,id)&&v===true) ||
+        (s.basket!=null && (!s.sold || !nonnegative(s.basket))) ||
+        (s.boat!==undefined && (typeof s.boat!=='boolean' || s.boat&&!s.flags['shell-path'])) ||
         !record(s.berries,(id,n)=>markerById[id]?.type==='berry'&&nonnegative(n)) ||
         !integer(s.breadDay) || !Object.hasOwn(crops,s.seed) ||
         !Array.isArray(s.tools) || s.tools.length!==tools.length || !tools.every(tool=>s.tools.includes(tool)) ||
         !s.settings || !['music','effects'].every(id=>nonnegative(s.settings[id])&&s.settings[id]<=1) ||
         !['reduced','assist'].every(id=>typeof s.settings[id]==='boolean')) return newIsland();
+    if (!Object.hasOwn(soundscapes,s.settings.soundscape)) s.settings.soundscape='island';
+    s.deepCatches??={};s.decor??={};s.basket??=null;s.boat??=false;
     if (typeof s.seedsGiven!=='boolean') s.seedsGiven=true;
     if (s.mapRevision!==MAP_REVISION || !walkable(s.player.x,s.player.y,s.flags) ||
         !facings.includes(s.player.facing)) s.player={...start,facing:'south'};
@@ -105,13 +125,14 @@ export function tick(s,ms) {
   }
   return null;
 }
-export function castAt(s,id) {
+export function castAt(s,id,depth='shallow') {
   const m=markerById[id];
   if (s.wake || s.time>=MIDNIGHT || m?.type!=='fish' || !canInteract(s.player,m,s.flags) ||
-      s.buckets[id] || s.energy<3) return null;
-  const first=['pond-fish','cove-fish'].includes(id) && !s.catches[id];
-  const bite=s.age+(first?2000:1500+(s.catches[id]??0)*713%2001);
-  return {target:id,started:s.age,bite,end:first||s.settings.assist?Infinity:bite+5000};
+      s.buckets[id] || s.energy<3 || (depth!=='shallow' && (depth!=='deep'||!s.sold||!m.deep))) return null;
+  const first=depth==='shallow' && ['pond-fish','cove-fish'].includes(id) && !s.catches[id];
+  const wait=first?2000:1500+(s.catches[id]??0)*713%2001;
+  const bite=s.age+wait+(depth==='deep'?900:0);
+  return {target:id,depth,started:s.age,bite,end:first||s.settings.assist?Infinity:bite+5000};
 }
 export function reel(s,cast) {
   if (!cast || s.wake || s.time>=MIDNIGHT) return no('It’s time to go home.');
@@ -119,19 +140,23 @@ export function reel(s,cast) {
   if (s.age>cast.end) return no('Cast again when you’re ready.');
   const m=markerById[cast.target];
   if (m?.type!=='fish' || !canInteract(s.player,m,s.flags) || s.buckets[m.id]) return no('Walk closer to the water.');
+  const deep=cast.depth==='deep';
+  if (deep && (!s.sold || !m.deep)) return no('Sell a catch to learn about deeper water.');
   if (!spendEnergy(s,3)) return tired();
-  const index=s.catches[m.id]??0, item=m.catches[index%m.catches.length];
-  s.catches[m.id]=index+1;
+  const school=deep?m.deep.catches:m.catches;
+  const counts=deep?s.deepCatches:s.catches;
+  const index=counts[m.id]??0, item=school[index%school.length];
+  counts[m.id]=index+1;
   if (space(s,item)) {
     change(s,item,1);
-    return {...ok('Caught a '+goods[item].name.toLowerCase()+'!','reel'),item};
+    return {...ok('Caught a '+goods[item].name.toLowerCase()+'!','reel'),item,origin:fishingPoint(m,cast.depth)};
   }
   s.buckets[m.id]=item;
   return ok('Your catch is safe in the bucket.','reel');
 }
 export function interact(s,id,crop) {
   const m=markerById[id];
-  if (s.wake || !m || !canInteract(s.player,m,s.flags)) return no('Walk a little closer.');
+  if (s.wake || !m || !activityVisible(s,m) || !canInteract(s.player,m,s.flags)) return no('Walk a little closer.');
   if (m.type==='seeds') {
     if (s.time>=MIDNIGHT) return no('Head home to sleep.');
     const needsSeeds=!s.coins&&!Object.keys(s.beds).length&&!amount(s,'wheatSeed')&&!amount(s,'carrotSeed');
@@ -153,6 +178,22 @@ export function interact(s,id,crop) {
     return no('Come back at dusk to sleep.');
   }
   if (s.time>=MIDNIGHT) return no('Head home to sleep.');
+  if (m.type==='basket') {
+    if (s.basket===null) {
+      s.basket=s.age+2*HOUR;
+      return ok('Basket set. Come back in two island hours.','splash');
+    }
+    if (s.age<s.basket) return no('Leave the basket a little longer.');
+    if (!space(s,'sandfish')) return full();
+    change(s,'sandfish',1);
+    s.basket=null;
+    return {...ok('A sandfish drifted into your basket!','collect'),item:'sandfish'};
+  }
+  if (m.type==='boat') {
+    const {x,y}=markerById[m.destination];
+    s.player={x,y,facing:'south'};
+    return {...ok(m.destination==='shell-boat'?'Welcome to Shell Beach!':'Back at Starter Cove.','splash'),travel:true};
+  }
   if (m.type==='plot') {
     const current=phase(s,id);
     if (current==='empty') {
@@ -211,6 +252,19 @@ export function releaseCatch(s,id) {
 }
 export function trade(s,type,id,quantity=1) {
   if (s.wake || s.time>=MIDNIGHT || !canInteract(s.player,markerById['mira-shop'],s.flags)) return no('Visit Mira’s shop.');
+  if (type==='decorate' && s.sold && Object.hasOwn(cabinRewards,id) && !s.decor[id]) {
+    const reward=cabinRewards[id];
+    if (!amount(s,reward.fish)) return no('Bring Mira a '+goods[reward.fish].name.toLowerCase()+'.');
+    change(s,reward.fish,-1);
+    s.decor[id]=true;
+    return ok(reward.name+' added to your cabin.','quest');
+  }
+  if (type==='boat' && s.flags['shell-path'] && !s.boat) {
+    if (s.coins<boatPrice) return no('You need '+(boatPrice-s.coins)+' more coins.');
+    s.coins-=boatPrice;
+    s.boat=true;
+    return ok('Your boat is waiting by the beach.','quest');
+  }
   const item=Object.hasOwn(goods,id)?goods[id]:null;
   if (type==='bread') {
     if (s.energy>15 || amount(s,'berry') || amount(s,'bread') || s.breadDay===s.day) return no('Free bread is for tired visitors with no food.');

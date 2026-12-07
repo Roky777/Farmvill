@@ -1,17 +1,17 @@
-import {TILE} from './content.js?v=af70ec6dc8d4';
-import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=af70ec6dc8d4';
-import {waterBody} from './island-water.js?v=af70ec6dc8d4';
-import {noise} from './scenery.js?v=af70ec6dc8d4';
+import {TILE} from './content.js?v=3607bafc70b5';
+import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=3607bafc70b5';
+import {waterBody} from './island-water.js?v=3607bafc70b5';
+import {noise} from './scenery.js?v=3607bafc70b5';
 import {outline, regions, waters, crossing, sand, trails, buildings, markers, signs, yards, clearings,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=af70ec6dc8d4';
+  contains, isSand, isWater, regionAt} from './island-map.js?v=3607bafc70b5';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
 const CACHE_LIMIT = 32;
 const scale = point => point.map(n=>n*TILE);
 const appearance = {
-  tree:['dreamOak','dreamWillow','dreamCherry','alder','peachTree'],
-  grass:['dreamGrass','dreamGrassAlt','mintFescue','freshFern'],
+  tree:['island-cel-oak','dreamWillow','island-cel-blossom','alder','island-cel-oak'],
+  grass:['dreamGrass','dreamGrassAlt','mintFescue','island-cel-fern'],
   flower:['poppies','buttercups','lupines','clover','hydrangea'],
   rock:['mossRock','creekPebbles'],
 };
@@ -61,10 +61,10 @@ function insideClearing(x,y) {
 }
 
 const landmarkTrees = [
-  [87.1,245.2,'island-jungle-vines',188], [100.7,243.2,'dreamCherry',112],
+  [87.1,245.2,'island-cel-canopy',188], [100.7,243.2,'island-cel-blossom',112],
   [103.7,250.2,'island-jungle-palm',130], [89,257.1,'island-jungle-palm',148],
-  [125,252,'island-jungle-palm',119], [148,247,'island-jungle-vines',172],
-  [106,228,'peachTree',105], [195,171.8,'island-jungle-vines',175],
+  [125,252,'island-jungle-palm',119], [148,247,'island-cel-canopy',172],
+  [106,228,'island-cel-blossom',105], [195,171.8,'island-cel-canopy',175],
   [206,168,'island-jungle-palm',153],
 ];
 function canopyAt(cx,cy) {
@@ -80,7 +80,7 @@ function canopyAt(cx,cy) {
         isWater(x,y) || isSand(x,y) || nearTrail(x,y,2.2) || insideClearing(x,y) ||
         localFeatures.some(([fx,fy])=>Math.hypot(fx-x,fy-y)<3.4) ||
         landmarkTrees.some(([tx,ty])=>Math.hypot(tx-x,ty-y)<4)) continue;
-    const choices=jungle?['island-jungle-vines','island-jungle-palm','dreamWillow','island-jungle-vines']:appearance.tree;
+    const choices=jungle?['island-cel-canopy','island-jungle-palm','dreamWillow','island-cel-canopy']:appearance.tree;
     const index=Math.floor(noise(col-91,row)*choices.length);
     trees.push({x:px,y:py,id:choices[index],kind:'tree',region,w:jungle?118+noise(col,row+15)*61:78+noise(col,row+15)*48,
       phase:noise(row,col)*6.28,flip:noise(col-1,row)>.5});
@@ -141,8 +141,8 @@ function meadowAt(cx,cy) {
       if (Math.floor(x/CHUNK)!==cx||Math.floor(y/CHUNK)!==cy||waterBody(x,y)!==null||isSand(tx,ty)||
           nearTrail(tx,ty,1.72)||localFeatures.some(([px,py])=>Math.hypot(px-tx,py-ty)<2.1)||
           buildings.some(({rect:[a,b,d,e]})=>tx>a-1.65&&tx<d+1.65&&ty>b-1.1&&ty<e+1.25)) continue;
-      const phase=noise(i,index+321), id=phase<.49?'island-grass-sweep':phase<.76?'island-grass-seedheads':'island-grass-flowers';
-      blades.push({x,y,id,kind:'meadow',region:regionAt(x,y),w:58+noise(i,index+39)*39,phase:phase*6.28,flip:phase<.37});
+      const phase=noise(i,index+321), id=phase<.48?'island-cel-fern':phase<.69?'island-grass-seedheads':'island-cel-grass';
+      blades.push({x,y,id,kind:'meadow',region:regionAt(x,y),w:45+noise(i,index+39)*46,phase:phase*6.28,flip:phase<.37});
     }
   }
   return blades;
@@ -169,7 +169,7 @@ function foliageAt(cx,cy) {
     const wild=!beach&&jungleAt(x,y,region)&&!insideClearing(x,y)&&chance<.34;
     const kind=wild?'understory':beach?(chance<.018?'crab':'rock'):chance<.63?'grass':chance<.90?'flower':'rock';
     const choices=appearance[kind]??['shorecrab'], index=Math.floor(noise(py,i)*choices.length);
-    result.push({x:px,y:py,id:wild?'island-jungle-leaves':choices[index],kind,region,
+    result.push({x:px,y:py,id:wild?'island-cel-leaves':choices[index],kind,region,
       w:wild?51+noise(i,py)*51:12+noise(i,py)*24,phase:b*6.28,flip:a>.5});
   }
   return {plants:result,ripples};
@@ -218,14 +218,14 @@ export class IslandTerrain {
     image.width=image.height=CHUNK;
     const c=image.getContext('2d'), entries=foliageAt(col,row);
     c.translate(-x,-y);
-    c.fillStyle='#439fba';c.fillRect(x,y,CHUNK,CHUNK);
-    for (const [w,color] of [[78,'#68c7ca'],[49,'#83d9cb'],[23,'#a7e8cd'],[7,'#daf2d8']]) {
+    c.fillStyle='#4b80b6';c.fillRect(x,y,CHUNK,CHUNK);
+    for (const [w,color] of [[78,'#5eb4d0'],[49,'#73c6d4'],[23,'#9dded8'],[7,'#dcfae8']]) {
       paint(c,this.land,null,w,color);
     }
-    paint(c,this.land,'#a9d774');
+    paint(c,this.land,'#a5ca86');
     c.save();c.clip(this.land);
     this.regions.forEach((path,i)=>paint(c,path,regions[i].color,4,regions[i].color));
-    c.globalAlpha=.46;
+    c.globalAlpha=.27;
     c.fillStyle=this.material(c,'grass');c.fillRect(x,y,CHUNK,CHUNK);
     c.globalAlpha=1;
     for (let gy=row-1;gy<=row+1;gy++) for (let gx=col-1;gx<=col+1;gx++) {
@@ -234,7 +234,7 @@ export class IslandTerrain {
         const r=62+noise(i,gx+gy+12)*130;
         if (px+r<x || px-r>x+CHUNK || py+r<y || py-r>y+CHUNK) continue;
         const glow=c.createRadialGradient(px,py,0,px,py,r);
-        glow.addColorStop(0,i%2?'#f5f4a24c':'#4d964342');glow.addColorStop(1,'#ffffff00');
+        glow.addColorStop(0,i%2?'#ffedb640':'#397d6b3b');glow.addColorStop(1,'#ffffff00');
         oval(c,px,py,r,r*.72,glow);
       }
     }
@@ -242,23 +242,23 @@ export class IslandTerrain {
       const [mx,my]=scale([patch.x,patch.y]),rx=patch.rx*TILE,ry=patch.ry*TILE;
       if (mx+rx<x||mx-rx>x+CHUNK||my+ry<y||my-ry>y+CHUNK) continue;
       const sheen=c.createRadialGradient(mx,my,0,mx,my,rx);
-      sheen.addColorStop(0,'#c7e77559');sheen.addColorStop(.54,'#87bc4e42');sheen.addColorStop(1,'#659c4500');
+      sheen.addColorStop(0,'#c9ed9d59');sheen.addColorStop(.54,'#86be8542');sheen.addColorStop(1,'#679e7b00');
       oval(c,mx,my,rx,ry,sheen,-.09);
     }
     for (let sy=row-1;sy<=row+1;sy++) for (let sx=col-1;sx<=col+1;sx++) {
       const trees=sx===col&&sy===row?entries.plants:canopyAt(sx,sy);
       for (const plant of trees) {
-        if (plant.kind!=='tree'||!plant.id.startsWith('island-jungle')) continue;
+        if (plant.kind!=='tree'||!['island-cel-canopy','island-jungle-palm'].includes(plant.id)) continue;
         const px=plant.x+12,py=plant.y-10,spread=plant.w*.86,h=spread*.65;
         if (px+spread<x||px-spread>x+CHUNK||py+h<y||py-h>y+CHUNK) continue;
         const shade=c.createRadialGradient(px,py,0,px,py,spread);
-        shade.addColorStop(0,'#2d754e35');shade.addColorStop(1,'#2d754e00');
+        shade.addColorStop(0,'#295d653b');shade.addColorStop(1,'#295d6500');
         oval(c,px,py,spread,h,shade);
       }
     }
     for (const path of this.shore) {
-      paint(c,path,'#f0d698',21,'#ccbf7973');
-      c.globalAlpha=.64;paint(c,path,this.material(c,'sand'));c.globalAlpha=1;
+      paint(c,path,'#f0d9af',21,'#ccbf7973');
+      c.globalAlpha=.42;paint(c,path,this.material(c,'sand'));c.globalAlpha=1;
     }
     for (let i=0;i<145;i++) {
       const px=x+noise(i,col*73+23)*CHUNK,py=y+noise(i,row*59+17)*CHUNK;
@@ -266,23 +266,23 @@ export class IslandTerrain {
         isSand(px/TILE,py/TILE)?(i%2?'#ba9c6563':'#fff0bf'):(i%2?'#598e483b':'#faffba69'));
     }
     c.lineJoin='round';
-    for (const path of [...this.trails,...this.yards]) paint(c,path,'#d0b27b',4,'#aa9e6531');
+    for (const path of [...this.trails,...this.yards]) paint(c,path,'#d2b887',4,'#b4946230');
     c.globalAlpha=.25;
     for (const path of this.trails) paint(c,path,this.material(c,'trail'));
     c.globalAlpha=1;
     for (const shore of this.shore) {
       c.save();c.clip(shore);
       c.globalAlpha=.83;
-      for (const path of this.trails) paint(c,path,'#ebce93');
+      for (const path of this.trails) paint(c,path,'#ebcfac');
       c.restore();
     }
     for (const [index,path] of this.waters.entries()) {
       const river=waters[index].type==='river';
-      paint(c,path,river?'#468fa2':'#4c9ca9',15,'#628f6c');
+      paint(c,path,river?'#508fae':'#529cb6',15,'#628f6c');
       c.save();c.clip(path);
-      paint(c,path,null,44,river?'#5bb6b4':'#66bfba');
-      paint(c,path,null,21,river?'#78cabc':'#85cfc0');
-      paint(c,path,null,6,'#a4d5ad');
+      paint(c,path,null,44,river?'#60b1c0':'#66bdc9');
+      paint(c,path,null,21,river?'#81cfd1':'#91d7d1');
+      paint(c,path,null,6,'#b3e1cb');
       c.restore();
     }
     c.restore();

@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=af70ec6dc8d4';
+import {center, TILE} from './content.js?v=3607bafc70b5';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -11,10 +11,10 @@ export const outline = worldScale([[3,13],[4,8],[8,5],[12,3],[17,4],[22,2],[27,3
   [16,32],[12,32],[10,30],[6,29],[5,25],[2,23],[3,20],[1,17]]);
 const region = (name, color, points) => ({name,color,shape:worldScale(points)});
 export const regions = [
-  region('Starter Cove','#a9d774',[[0,12],[6,11.5],[10,11.5],[15,13],[18,15],[21,19],[21,23],[19,26],[20,31],[18,36],[0,36]]),
-  region('Fern Hollow','#5eab72',[[0,0],[26,0],[26,9],[25,12],[22,15],[21,19],[18,15],[15,13],[10,11.5],[6,11.5],[0,12]]),
-  region('Willow River','#92ce8a',[[26,0],[48,0],[48,15],[40,16],[36,18],[30,18],[26,20],[24,23],[21,23],[21,19],[22,15],[25,12],[26,9]]),
-  region('Shell Beach','#bcd881',[[48,15],[48,36],[18,36],[20,31],[19,26],[21,23],[24,23],[26,20],[30,18],[36,18],[40,16]]),
+  region('Starter Cove','#a5ca86',[[0,12],[6,11.5],[10,11.5],[15,13],[18,15],[21,19],[21,23],[19,26],[20,31],[18,36],[0,36]]),
+  region('Fern Hollow','#608f76',[[0,0],[26,0],[26,9],[25,12],[22,15],[21,19],[18,15],[15,13],[10,11.5],[6,11.5],[0,12]]),
+  region('Willow River','#87bd9b',[[26,0],[48,0],[48,15],[40,16],[36,18],[30,18],[26,20],[24,23],[21,23],[21,19],[22,15],[25,12],[26,9]]),
+  region('Shell Beach','#afcc89',[[48,15],[48,36],[18,36],[20,31],[19,26],[21,23],[24,23],[26,20],[30,18],[36,18],[40,16]]),
 ];
 
 export const waters = [
@@ -93,9 +93,12 @@ export const markers = [
   marker('seed-basket','seeds',[97,250],'Seed basket'),
   marker('wheat-bed','plot',[111,233],'Wheat bed',{crop:'wheat'}),
   marker('carrot-bed','plot',[114,234],'Carrot bed',{crop:'carrot'}),
-  marker('cove-fish','fish',[121,357],'Cove Beach',{float:[118,363],catches:['sunnyfish','sandfish']}),
-  marker('pond-fish','fish',[119,257],'Starter pond',{float:[119,260],catches:['sunnyfish','minnow','goldfish']}),
-  marker('lily-fish','fish',[55,146],'Lily pond',{float:[55,153],catches:['minnow','goldfish']}),
+  marker('cove-fish','fish',[121,357],'Cove Beach',{float:[118,363],catches:['sunnyfish','sandfish'],deep:{float:[116,365],catches:['tidefish','sandfish']}}),
+  marker('tide-basket','basket',[124,358],'Tide basket',{afterSale:true}),
+  marker('cove-boat','boat',[119,359],'Sail to Shell Beach',{boat:true,destination:'shell-boat'}),
+  marker('shell-boat','boat',[476,337],'Sail to Starter Cove',{boat:true,destination:'cove-boat'}),
+  marker('pond-fish','fish',[119,257],'Starter pond',{float:[119,260],catches:['sunnyfish','minnow','goldfish'],deep:{float:[122,264],catches:['goldfish']}}),
+  marker('lily-fish','fish',[55,146],'Lily pond',{float:[55,153],catches:['minnow','goldfish'],deep:{float:[59,156],catches:['goldfish','pebblefish']}}),
   marker('mira-shop','shop',[143,253],'Mira’s shop'),
   marker('far-field','plot',[204,187],'Meadow bed',{requires:'first-brush'}),
   marker('berry-cove','berry',[173,319],'Wild berries'),
@@ -104,17 +107,17 @@ export const markers = [
   marker('first-brush','clear',[123,229],'Open a new bed',{cost:8}),
   marker('extra-bed','plot',[125,228],'New bed',{requires:'first-brush'}),
   marker('fern-path','clear',[203,175],'Fern Hollow',{cost:24,requires:'first-brush'}),
-  marker('fern-fish','fish',[180,110],'Shaded pool',{float:[182,105],catches:['minnow','goldfish']}),
+  marker('fern-fish','fish',[180,110],'Shaded pool',{float:[182,105],catches:['minnow','goldfish'],deep:{float:[187,95],catches:['pebblefish','stripefin']}}),
   marker('berry-fern','berry',[209,108],'Wild berries'),
   marker('strawberry-bed','plot',[230,116],'Strawberry bed',{crop:'strawberry'}),
   marker('fallen-log','discover',[112,306],'Fallen log',{message:'A tiny beetle peeks out.'}),
   marker('flower-clearing','discover',[151,218],'Wildflowers',{art:'lupines',message:'A bee hums among the wildflowers.'}),
   marker('shore-lookout','discover',[141,342],'Driftwood lookout',{art:'island-driftwood',message:'You can hear the waves from here.'}),
   marker('river-path','clear',[295,114],'Willow River',{cost:48}),
-  marker('river-fish','fish',[382,151],'Willow River',{float:[387,151],catches:['pebblefish','stripefin']}),
+  marker('river-fish','fish',[382,151],'Willow River',{float:[387,151],catches:['pebblefish','stripefin'],deep:{float:[388,153],catches:['stripefin','goldfish']}}),
   marker('pumpkin-bed','plot',[463,153],'Pumpkin bed',{crop:'pumpkin'}),
   marker('shell-path','clear',[482,189],'Shell Beach',{cost:76}),
-  marker('shell-fish','fish',[475,332],'Tide pools',{float:[476,324],catches:['tidefish','shorecrab']}),
+  marker('shell-fish','fish',[475,332],'Tide pools',{float:[476,324],catches:['tidefish','shorecrab'],deep:{float:[471,317],catches:['shorecrab','stripefin']}}),
   marker('shell-chime','discover',[482,340],'Shell chime',{message:'The shells chime in the sea breeze.'}),
   marker('sea-bean-bed','plot',[445,289],'Sea bean bed',{crop:'seaBean'}),
 ];

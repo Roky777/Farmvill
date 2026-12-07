@@ -1,10 +1,13 @@
-import {TILE} from './content.js?v=bba021223772';
-import {markers,waters,contains,outline,crossing} from './island-map.js?v=bba021223772';
-import {noise} from './scenery.js?v=bba021223772';
-import {breezeCycle,phaseAngle} from './island-breeze.js?v=bba021223772';
+import {TILE} from './content.js?v=3607bafc70b5';
+import {markers,waters,contains,outline,crossing} from './island-map.js?v=3607bafc70b5';
+import {fishingPoint} from './island-state.js?v=3607bafc70b5';
+import {noise} from './scenery.js?v=3607bafc70b5';
+import {breezeCycle,phaseAngle} from './island-breeze.js?v=3607bafc70b5';
 
 const ponds=new Set(['pond-fish','lily-fish','fern-fish']);
-const fishingSpots=markers.filter(marker=>marker.type==='fish');
+const fishingSpots=markers.filter(marker=>marker.type==='fish').map(marker=>({
+  id:marker.id, shallow:fishingPoint(marker), deep:fishingPoint(marker,'deep'),
+}));
 const lilyOffsets=[[-162,52],[-94,120],[120,57],[211,134],[282,226]];
 const flowGuide=[[412,42],[410,68],[402,90],[391,112],[387,133],[387,147],[395,168],
   [411,198],[411,220],[399,241],[376,267],[360,298],[357,316],[365,353],[379,389]];
@@ -52,7 +55,7 @@ export class IslandWater {
     // The bridge spans the river, so clip current streaks before drawing.
     this.bridgeCut={x,y:y-6,width:right-x,height:bottom-y+12};
   }
-  draw(c,view,time,tiles,sprite,castTarget) {
+  draw(c,view,time,tiles,sprite,castTarget,showDeep) {
     const {x,y,width,height}=view;
     const visible=(px,py,pad=0)=>px>=x-pad&&px<=x+width+pad&&py>=y-pad&&py<=y+height+pad;
     const tilesOnScreen=tiles.filter(tile=>visible(tile.x+256,tile.y+256,286));
@@ -76,14 +79,18 @@ export class IslandWater {
         if (entry.body===index&&visible(entry.x,entry.y,58)) this.glint(c,entry,time,index);
       }
       for (const marker of fishingSpots) {
-        const px=(marker.float[0]+.5)*TILE,py=(marker.float[1]+.5)*TILE;
+        const [px,py]=marker.shallow;
         if (waterBody(px,py)!==index||!visible(px,py,320)) continue;
         if (ponds.has(marker.id)) for (const [dx,dy] of lilyOffsets) {
           if (!visible(px+dx,py+dy,20)||waterBody(px+dx,py+dy)!==index) continue;
           const wobble=time?Math.sin(time/1120+dx)*3.6:0;
           sprite('island-lilies',px+dx+wobble*.45,py+dy+wobble,25+noise(dx,dy)*18,32,1,dx<0);
         }
-        if (marker.id!==castTarget) this.poolRings(c,px,py,time);
+        if (marker.id!==castTarget) {
+          this.poolRings(c,px,py,time);
+          const [dx,dy]=marker.deep;
+          if (showDeep && visible(dx,dy,45)) this.poolRings(c,dx,dy,time,'221,199,250');
+        }
       }
       c.restore();
     }
@@ -121,10 +128,10 @@ export class IslandWater {
     c.quadraticCurveTo(cx,cy-(river?2:3),cx+dx*.60,cy+dy*.60);
     c.stroke();
   }
-  poolRings(c,x,y,time) {
+  poolRings(c,x,y,time,color='227,255,232') {
     for (let i=0;i<2;i++) {
       const p=breezeCycle(time,2650,noise(x,y)+i*.42);
-      c.strokeStyle='rgba(227,255,232,'+(Math.sin(Math.PI*p)*.38)+')';
+      c.strokeStyle='rgba('+color+','+(Math.sin(Math.PI*p)*.38)+')';
       c.lineWidth=1.25;
       c.beginPath();c.ellipse(x,y,6+p*34,3+p*10,0,0,Math.PI*2);c.stroke();
     }

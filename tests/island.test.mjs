@@ -255,3 +255,86 @@ test('fishing releases after wind-up and reduced motion keeps a neutral stance',
   assert.equal(water({effect:'water',until:duration}).col,2);
   assert.equal(water({effect:'water',until:499}).col,0);
 });
+
+test('the first catch stays simple and a sale opens the deeper fishing school',()=>{
+  const s=island();
+  at(s,'pond-fish');
+  assert.equal(castAt(s,'pond-fish','deep'),null);
+  const shallow=castAt(s,'pond-fish');
+  assert.equal(shallow.end,Infinity);
+  tick(s,shallow.bite-s.age);
+  assert.equal(reel(s,shallow).item,'sunnyfish');
+  at(s,'mira-shop');
+  assert.ok(trade(s,'sell','sunnyfish').ok);
+  at(s,'pond-fish');
+  const deep=castAt(s,'pond-fish','deep');
+  assert.ok(deep.bite>castAt(s,'pond-fish').bite);
+  assert.equal(reel(s,deep).ok,false);
+  tick(s,deep.bite-s.age);
+  assert.equal(reel(s,deep).item,'goldfish');
+  assert.equal(s.catches['pond-fish'],1);
+  assert.equal(s.deepCatches['pond-fish'],1);
+  at(s,'mira-shop');
+  assert.ok(trade(s,'decorate','flowerbox').ok);
+  assert.equal(s.bag.goldfish,undefined);
+  assert.equal(trade(s,'decorate','flowerbox').ok,false);
+  assert.deepEqual(readIsland({getItem:()=>JSON.stringify(s)}).decor,{flowerbox:true});
+});
+
+test('deep casts land in water and a full bag preserves the deeper catch after reloading',()=>{
+  for (const {id,deep} of markers.filter(m=>m.deep)) {
+    const [x,y]=deep.float.map(n=>n+.5);
+    assert.ok(isWater(x,y)||!contains(x,y,outline),id);
+  }
+  const s=island();
+  s.sold=true;
+  s.bag.tidefish=99;
+  at(s,'cove-fish');
+  const cast=castAt(s,'cove-fish','deep');
+  tick(s,cast.bite);
+  assert.ok(reel(s,cast).ok);
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(loaded.buckets['cove-fish'],'tidefish');
+  assert.equal(loaded.deepCatches['cove-fish'],1);
+  loaded.bag.tidefish--;
+  assert.ok(interact(loaded,'cove-fish').ok);
+  assert.equal(loaded.bag.tidefish,99);
+});
+
+test('the tide basket waits while players explore and retains catches when the bag is full',()=>{
+  const s=island();
+  at(s,'tide-basket');
+  assert.equal(interact(s,'tide-basket').ok,false);
+  s.sold=true;
+  assert.ok(interact(s,'tide-basket').ok);
+  tick(s,2*HOUR-1);
+  assert.equal(interact(s,'tide-basket').ok,false);
+  tick(s,1);
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  loaded.bag.sandfish=99;
+  assert.equal(interact(loaded,'tide-basket').ok,false);
+  assert.equal(loaded.basket,2*HOUR);
+  loaded.bag.sandfish--;
+  assert.ok(interact(loaded,'tide-basket').ok);
+  assert.equal(loaded.basket,null);
+  assert.equal(loaded.bag.sandfish,99);
+});
+
+test('the boat comes after both shores have been explored and travels in both directions',()=>{
+  const s=island();
+  const legacy=({...s,deepCatches:undefined,basket:undefined,boat:undefined,decor:undefined});
+  assert.equal(readIsland({getItem:()=>JSON.stringify(legacy)}).boat,false);
+  s.coins=30;
+  at(s,'mira-shop');
+  assert.equal(trade(s,'boat').ok,false);
+  s.flags={'first-brush':true,'fern-path':true,'river-path':true,'shell-path':true};
+  assert.ok(trade(s,'boat').ok);
+  assert.equal(s.coins,10);
+  assert.equal(trade(s,'boat').ok,false);
+  at(s,'cove-boat');
+  assert.equal(interact(s,'cove-boat').travel,true);
+  assert.equal(s.player.x,markerById['shell-boat'].x);
+  assert.ok(interact(s,'shell-boat').ok);
+  assert.equal(s.player.y,markerById['cove-boat'].y);
+  assert.equal(readIsland({getItem:()=>JSON.stringify(s)}).boat,true);
+});

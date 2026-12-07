@@ -44,11 +44,14 @@ export class Sound {
     if (!this.started || !settings) return;
     if (this.muted) settings={...settings,music:0};
     const next=this.layered&&map==='shore'?2:map==='farm'||map==='village'?0:map?1:-1;
-    if (!force && this.area===next && this.level===settings.music) return;
+    const soundscape=this.layered?settings.soundscape:undefined;
+    if (!force && this.area===next && this.level===settings.music && this.soundscape===soundscape) return;
     this.area=next;
     this.level=settings.music;
+    this.soundscape=soundscape;
     const token=++this.fadeToken, from=this.music.map(audio=>audio.volume), started=performance.now();
-    const mix=this.layered?[[.79,.14,0],[.32,.52,0],[.41,0,.72]][next]:null;
+    const areaMix=[[.79,.14,0],[.32,.52,0],[.41,0,.72]][next];
+    const mix=!this.layered?null:soundscape==='music'?[.78,0,0]:soundscape==='shore'?[0,0,.74]:areaMix;
     const levels=this.music.map((_,i)=>settings.music*(mix?mix[i]:i===next?.55:0));
     this.music.forEach((audio,i)=>{
       if (levels[i]&&audio.paused) audio.play().catch(()=>{});
