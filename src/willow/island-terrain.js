@@ -1,16 +1,15 @@
-import {TILE} from './content.js?v=70c80c62a892';
-import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=70c80c62a892';
-import {waterBody} from './island-water.js?v=70c80c62a892';
-import {noise} from './scenery.js?v=70c80c62a892';
-import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, buildings, markers, signs, yards, clearings,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=70c80c62a892';
+import {TILE} from './content.js?v=240c6f9d27a6';
+import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=240c6f9d27a6';
+import {waterBody} from './island-water.js?v=240c6f9d27a6';
+import {noise} from './scenery.js?v=240c6f9d27a6';
+import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, buildings, markers, signs, yards, clearings,fieldSites,treeKey,
+  contains, isSand, isWater, regionAt} from './island-map.js?v=240c6f9d27a6';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
 const CACHE_LIMIT = 32;
 const STONE_REACH = 34;
 export const steppingStones=Array.from({length:6},(_,i)=>'island-flagstone-'+(i+1));
-export const treeKey=p=>Math.round(p.x)+','+Math.round(p.y);
 const falloff=(x,y,p,r)=>((x-p.x)/r)**2+((y-p.y)/(r*.69))**2;
 const scale = point => point.map(n=>n*TILE);
 const appearance = {
@@ -101,6 +100,9 @@ function canopyAt(cx,cy) {
     if (Math.floor(x/CHUNK)===cx && Math.floor(y/CHUNK)===cy) {
       trees.push({x,y,id,w,kind:'tree',region:regionAt(x,y),phase:noise(tx,ty)*6.28,flip:false});
     }
+  }
+  for (const tree of Object.values(fieldSites)) {
+    if (Math.floor(tree.x/CHUNK)===cx && Math.floor(tree.y/CHUNK)===cy) trees.push(tree);
   }
   return trees;
 }
@@ -243,8 +245,9 @@ export class IslandTerrain {
     }
     return solids;
   }
-  blocks(x,y,chopped,vehicle=false,from) {
+  blocks(x,y,chopped,vehicle=false,from,fields={}) {
     return this.nearbyObstacles(x,y,46).some(p=>{
+      if (p.field&&fields[p.field]) return false;
       const stump=chopped[treeKey(p)]===3;
       const r=p.kind==='tree'?(stump?11:14+p.w*.065):p.w*.34+3;
       const reach=r+(vehicle?10:5);
@@ -290,7 +293,7 @@ export class IslandTerrain {
     for (let sy=row-1;sy<=row+1;sy++) for (let sx=col-1;sx<=col+1;sx++) {
       const trees=sx===col&&sy===row?entries.plants:canopyAt(sx,sy);
       for (const plant of trees) {
-        if (plant.kind!=='tree'||!['island-cel-canopy','island-cel-palm'].includes(plant.id)) continue;
+        if (plant.field||plant.kind!=='tree'||!['island-cel-canopy','island-cel-palm'].includes(plant.id)) continue;
         const px=plant.x+12,py=plant.y-10,spread=plant.w*.86,h=spread*.65;
         if (px+spread<x||px-spread>x+CHUNK||py+h<y||py-h>y+CHUNK) continue;
         const shade=c.createRadialGradient(px,py,0,px,py,spread);

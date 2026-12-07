@@ -5,8 +5,8 @@ import {artFile} from '../src/willow/art.js';
 import {Sound} from '../src/willow/audio.js';
 import {islandArt} from '../src/willow/island-render.js';
 import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration,farmerPoint,toolTip,toolContact} from '../src/willow/island-farmer.js';
-import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,waterBody,fishingWaterBody,trails,WALK_SPEED,landBank,inlandBanks} from '../src/willow/island-map.js';
-import {SAVE,HOUR,BEDTIME,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat,bedSeed,returnToBed} from '../src/willow/island-state.js';
+import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,waterBody,fishingWaterBody,trails,WALK_SPEED,landBank,inlandBanks,fieldSites} from '../src/willow/island-map.js';
+import {SAVE,HOUR,BEDTIME,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat,bedSeed,returnToBed,fieldWork} from '../src/willow/island-state.js';
 
 import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from '../src/willow/island-angling.js';
 import {requestStatus} from '../src/willow/island-requests.js';
@@ -21,6 +21,10 @@ import {walkTo} from '../src/willow/island-walk.js';
 
 const island=()=>({...newIsland(),wake:false});
 const at=(s,id)=>Object.assign(s.player,{x:markerById[id].x,y:markerById[id].y});
+function reclaim(s,id='extra-bed') {
+  at(s,id);
+  for (let i=0;i<4;i++) assert.ok(interact(s,id).ok,id);
+}
 
 function reachable(flags) {
   const queue=[[start.x,start.y,0]], distances=new Map([[start.x+','+start.y,0]]);
@@ -62,7 +66,7 @@ test('starter cove contains the first loop and future landmarks are accessible o
   }
 });
 
-test('a child can water both crops, take repeat catches and sell their first fish for a new bed',()=>{
+test('a child can water both crops, take repeat catches, and make a new bed after the first sale',()=>{
   const s=island();
   at(s,'seed-basket');
   assert.ok(interact(s,'seed-basket').ok);
@@ -87,11 +91,9 @@ test('a child can water both crops, take repeat catches and sell their first fis
   at(s,'mira-shop');
   assert.equal(trade(s,'sell','sunnyfish').ok,true);
   assert.equal(s.coins,8);
-  at(s,'first-brush');
-  assert.equal(interact(s,'first-brush').ok,true);
-  assert.equal(interact(s,'first-brush').ok,false);
-  assert.equal(s.coins,0);
-  assert.ok(available(markerById['extra-bed'],s.flags));
+  reclaim(s);
+  assert.equal(s.coins,8);
+  assert.equal(fieldWork(s,'extra-bed'),null);
   tick(s,8000);
   at(s,'wheat-bed');
   assert.equal(interact(s,'wheat-bed').ok,true);
@@ -127,9 +129,7 @@ test('the fish bucket and ripe crops preserve rewards when capacity is exhausted
 
 test('active time, mid-cast reload and midnight recovery preserve island progress',()=>{
   const s=island();
-  s.coins=8;
-  at(s,'first-brush');
-  interact(s,'first-brush');
+  reclaim(s);
   at(s,'cove-fish');
   const cast=castAt(s,'cove-fish');
   assert.equal(reel(s,cast).ok,false);
@@ -159,13 +159,57 @@ test('region prices unlock nearby pockets and zero-coin seed recovery stays avai
   s.coins=200;
   at(s,'mira-shop');
   assert.equal(trade(s,'buy','strawberrySeed').ok,false);
-  for (const id of ['first-brush','fern-path','river-path','shell-path']) {
+  reclaim(s);
+  for (const id of ['fern-path','river-path','shell-path']) {
     at(s,id);
     assert.ok(interact(s,id).ok);
   }
-  assert.equal(s.coins,44);
+  assert.equal(s.coins,52);
   at(s,'mira-shop');
   assert.ok(trade(s,'buy','seaBeanSeed').ok);
+});
+
+test('every expansion field waits for the tree and grass, then accepts a seed',()=>{
+  const s=island();
+  Object.assign(s.flags,{'first-brush':true,'fern-path':true,'river-path':true,'shell-path':true});
+  s.bag.wheatSeed=5;
+  assert.equal(fieldWork(s,'wheat-bed'),null);
+  for (const [id,tree] of Object.entries(fieldSites)) {
+    at(s,id);
+    const seeds=s.bag.wheatSeed;
+    assert.equal(fieldWork(s,id),'tree');
+    for (let i=1;i<=3;i++) {
+      assert.equal(interact(s,id,'wheat').effect,'chop');
+      assert.equal(s.treeCuts[tree.key],i);
+    }
+    assert.equal(s.bag.wheatSeed,seeds);
+    assert.equal(fieldWork(s,id),'grass');
+    assert.equal(interact(s,id,'wheat').effect,'clear');
+    assert.equal(fieldWork(s,id),null);
+    assert.equal(interact(s,id,'wheat').effect,'plant');
+  }
+  assert.equal(s.coins,0);
+  assert.equal(s.bag.wood,10);
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.deepEqual(loaded.fields,s.fields);
+  assert.deepEqual(loaded.beds,s.beds);
+});
+
+test('reloading preserves clearing progress and keeps fields already earned in older saves',()=>{
+  const s=island();
+  at(s,'extra-bed');
+  assert.ok(interact(s,'extra-bed').ok);
+  const restored=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(restored.treeCuts[fieldSites['extra-bed'].key],1);
+  assert.equal(fieldWork(restored,'extra-bed'),'tree');
+  s.flags['first-brush']=true;
+  s.beds['strawberry-bed']={crop:'strawberry',ready:null};
+  delete s.fields;
+  const legacy=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(fieldWork(legacy,'extra-bed'),null);
+  assert.equal(fieldWork(legacy,'far-field'),null);
+  assert.equal(fieldWork(legacy,'strawberry-bed'),null);
+  assert.equal(fieldWork(legacy,'pumpkin-bed'),'tree');
 });
 
 test('marked trails remain walkable end to end when their regions open',()=>{

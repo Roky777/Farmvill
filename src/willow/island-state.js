@@ -1,10 +1,10 @@
-import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=70c80c62a892';
-import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=70c80c62a892';
-import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=70c80c62a892';
-import {aimCast,closeToSchool} from './island-angling.js?v=70c80c62a892';
-import {requestStatus,requests} from './island-requests.js?v=70c80c62a892';
-import {TILE} from './content.js?v=70c80c62a892';
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=70c80c62a892';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=240c6f9d27a6';
+import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=240c6f9d27a6';
+import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=240c6f9d27a6';
+import {aimCast,closeToSchool} from './island-angling.js?v=240c6f9d27a6';
+import {requestStatus,requests} from './island-requests.js?v=240c6f9d27a6';
+import {TILE} from './content.js?v=240c6f9d27a6';
+import {markerById, available,canInteract, start, walkable, openRegion, MAP_REVISION,fieldSites} from './island-map.js?v=240c6f9d27a6';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -57,7 +57,7 @@ export const cropRegion={wheat:0,carrot:0,strawberry:1,pumpkin:2,seaBean:3};
 export const tools=['seed','can','rod','axe'];
 export function newIsland() {
   return {version:1,mapRevision:MAP_REVISION,wake:true,indoors:false,room:{...cabinStart},chest:{},napDay:0,windowOpen:true,tractor:{...tractorHome},player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
-    bag:{},seedsGiven:false,beds:{},grown:{},flags:{},catches:{},buckets:{},berries:{},deepCatches:{},decor:{},basket:null,boat:false,request:0,fieldCatches:{},records:{},gear:{},bait:null,afloat:false,expedition:0,boatName:'Sea Daisy',treeCuts:{},taught:{},shells:{},
+    bag:{},seedsGiven:false,beds:{},fields:{},grown:{},flags:{},catches:{},buckets:{},berries:{},deepCatches:{},decor:{},basket:null,boat:false,request:0,fieldCatches:{},records:{},gear:{},bait:null,afloat:false,expedition:0,boatName:'Sea Daisy',treeCuts:{},taught:{},shells:{},
     sold:false,watered:false,harvested:false,breadDay:0,seed:'wheat',tools:[...tools],
     settings:{music:.26,effects:.48,reduced:false,assist:false,soundscape:'island',sellDrift:false}};
 }
@@ -72,7 +72,7 @@ export function readIsland(storage) {
         !nonnegative(s.time) || s.time>FAINT || !integer(s.coins) || !nonnegative(s.energy) || s.energy>100 ||
         !['wake','sold','watered','harvested'].every(id=>typeof s[id]==='boolean') ||
         !record(s.bag,(id,n)=>Object.hasOwn(goods,id)&&integer(n)&&n>0&&n<=99) ||
-        Object.keys(s.bag).length>12 || !record(s.flags,(id,v)=>markerById[id]?.type==='clear'&&v===true) ||
+        Object.keys(s.bag).length>12 || !record(s.flags,(id,v)=>(id==='first-brush'||markerById[id]?.type==='clear')&&v===true) ||
         (s.flags['shell-path']&&!s.flags['river-path']) || (s.flags['river-path']&&!s.flags['fern-path']) ||
         (s.flags['fern-path']&&!s.flags['first-brush']) ||
         !record(s.beds,(id,bed)=>markerById[id]?.type==='plot'&&bed&&Object.hasOwn(crops,bed.crop)&&
@@ -97,6 +97,10 @@ export function readIsland(storage) {
     if (!record(s.taught,(id,v)=>['reel','park','axe'].includes(id)&&v===true)) s.taught={};
     s.tools=s.tools.map(tool=>tool==='shears'?'axe':tool);
     if (!record(s.treeCuts,(id,n)=>/^\d{1,5},\d{1,5}$/.test(id)&&[1,2,3].includes(n))) s.treeCuts={};
+    if (s.fields===undefined && s.flags['first-brush']) s.fields={'extra-bed':true,'far-field':true};
+    if (!record(s.fields,(id,v)=>Object.hasOwn(fieldSites,id)&&v===true)) s.fields={};
+    for (const id of Object.keys(s.beds)) if (fieldSites[id]) s.fields[id]=true;
+    if (s.fields['extra-bed']) s.flags['first-brush']=true;
     s.indoors=s.indoors===true;
     if (!s.room||!cabinWalkable(s.room.x,s.room.y)||!facings.includes(s.room.facing)) s.room={...cabinStart};
     if (!record(s.chest,(id,n)=>Object.hasOwn(goods,id)&&integer(n)&&n>0&&n<=99) ||
@@ -128,6 +132,11 @@ export function readIsland(storage) {
   } catch { return newIsland(); }
 }
 export const phase=(s,id)=>!s.beds[id]?'empty':s.beds[id].ready===null?'dry':s.age<s.beds[id].ready?'growing':'ready';
+export function fieldWork(s,id) {
+  const tree=fieldSites[id];
+  if (!tree||s.fields[id]) return null;
+  return s.treeCuts[tree.key]===3?'grass':'tree';
+}
 const amount=(s,id)=>s.bag[id]??0;
 export function bedSeed(s,bed,manual=false) {
   const preferred=manual?s.seed:bed.crop??s.seed;
@@ -299,13 +308,14 @@ const atTarget=(s,m)=>m?.id==='offshore-fish'?s.afloat:canInteract(s.player,m,s.
 export function chopTree(s,tree) {
   if (!tree || inCabin(s) || s.afloat || s.tractor.riding || s.time>=MIDNIGHT ||
       Math.hypot(tree.x-s.player.x,tree.y-s.player.y)>65 || tree.region>openRegion(s.flags)) return no('Walk up to a tree.');
+  if (tree.field&&(!fieldWork(s,tree.field)||!available(markerById[tree.field],s.flags))) return no('That field is unavailable.');
   const key=tree.key, cuts=s.treeCuts[key]??0;
   if (cuts>=3) return no('The tree is already cut.');
   if (cuts===2 && !space(s,'wood',2)) return full();
   if (!spendEnergy(s,2)) return tired();
   s.treeCuts[key]=cuts+1;
   if (cuts===2) change(s,'wood',2);
-  return ok(cuts===2?'+2 logs':'','chop');
+  return ok(cuts===2?tree.field?'Clear the tall grass next. · +2 logs':'+2 logs':'','chop');
 }
 export function interact(s,id,crop) {
   const m=markerById[id];
@@ -342,6 +352,15 @@ export function interact(s,id,crop) {
     return {...ok(m.destination==='shell-boat'?'Welcome to Shell Beach!':'Back at Starter Cove.','splash'),travel:true};
   }
   if (m.type==='plot') {
+    const work=fieldWork(s,id);
+    if (work==='tree') return chopTree(s,fieldSites[id]);
+    if (work==='grass') {
+      if (s.tractor.riding) return no('Hop off the tractor to clear the grass.');
+      if (!spendEnergy(s,2)) return tired();
+      s.fields[id]=true;
+      if (id==='extra-bed') s.flags['first-brush']=true;
+      return ok('Field ready to plant!','clear');
+    }
     const current=phase(s,id);
     if (current==='empty') {
       const chosen=crop??bedSeed(s,m);

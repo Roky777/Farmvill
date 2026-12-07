@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=70c80c62a892';
+import {center, TILE} from './content.js?v=240c6f9d27a6';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -104,8 +104,7 @@ export const markers = [
   marker('berry-cove','berry',[173,319],'Wild berries'),
   marker('berry-trail','berry',[126,231],'Wild berries'),
   marker('berry-dune','berry',[103,326],'Wild berries'),
-  marker('first-brush','clear',[123,229],'Open a new bed',{cost:8}),
-  marker('extra-bed','plot',[125,228],'New bed',{requires:'first-brush'}),
+  marker('extra-bed','plot',[125,228],'New bed'),
   marker('fern-path','clear',[203,175],'Fern Hollow',{cost:24,requires:'first-brush'}),
   marker('fern-fish','fish',[180,110],'Shaded pool',{float:[182,105],catches:['minnow','goldfish'],deep:{float:[187,95],catches:['pebblefish','stripefin']}}),
   marker('berry-fern','berry',[209,108],'Wild berries'),
@@ -196,6 +195,19 @@ export function fishingWaterBody(x,y) {
   return waterBody(x,y);
 }
 export const regionAt=(x,y)=>regions.findIndex(region=>contains(x/TILE,y/TILE,region.shape));
+export const treeKey=p=>Math.round(p.x)+','+Math.round(p.y);
+export const fieldSites=Object.fromEntries([
+  ['extra-bed','island-cel-oak',-30,3],
+  ['far-field','island-cel-willow',27,6],
+  ['strawberry-bed','island-cel-blossom',-29,4],
+  ['pumpkin-bed','island-cel-oak',29,6],
+  ['sea-bean-bed','island-cel-palm',-30,7],
+].map(([field,id,dx,dy],i)=>{
+  const {x,y}=markerById[field];
+  const tree={field,id,kind:'tree',type:'tree',x:x+dx,y:y+dy,w:101+i*3,flip:dx>0,phase:i*.8,
+    region:regionAt(x+dx,y+dy)};
+  return [field,{...tree,key:treeKey(tree)}];
+}));
 export const isSand=(x,y)=>sand.some(shape=>contains(x,y,shape));
 export const isWater=(x,y)=>waters.some(w=>contains(x,y,w.shape));
 export function openRegion(flags) {

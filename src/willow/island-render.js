@@ -1,17 +1,17 @@
-import {Renderer} from './render.js?v=70c80c62a892';
-import {noise} from './scenery.js?v=70c80c62a892';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=70c80c62a892';
-import {TILE} from './content.js?v=70c80c62a892';
-import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody} from './island-map.js?v=70c80c62a892';
-import {IslandTerrain, paint, oval,steppingStones,treeKey} from './island-terrain.js?v=70c80c62a892';
-import {breeze,brushBend} from './island-breeze.js?v=70c80c62a892';
-import {islandWeather} from './island-weather.js?v=70c80c62a892';
-import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=70c80c62a892';
-import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=70c80c62a892';
-import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=70c80c62a892';
-import {cabinView,closeFixture,inCabin} from './island-cabin.js?v=70c80c62a892';
-import {IslandWater} from './island-water.js?v=70c80c62a892';
-import {goods,phase,HOUR,activityVisible} from './island-state.js?v=70c80c62a892';
+import {Renderer} from './render.js?v=240c6f9d27a6';
+import {noise} from './scenery.js?v=240c6f9d27a6';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=240c6f9d27a6';
+import {TILE} from './content.js?v=240c6f9d27a6';
+import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody,fieldSites,treeKey} from './island-map.js?v=240c6f9d27a6';
+import {IslandTerrain, paint, oval,steppingStones} from './island-terrain.js?v=240c6f9d27a6';
+import {breeze,brushBend} from './island-breeze.js?v=240c6f9d27a6';
+import {islandWeather} from './island-weather.js?v=240c6f9d27a6';
+import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=240c6f9d27a6';
+import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=240c6f9d27a6';
+import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=240c6f9d27a6';
+import {cabinView,closeFixture,inCabin} from './island-cabin.js?v=240c6f9d27a6';
+import {IslandWater} from './island-water.js?v=240c6f9d27a6';
+import {goods,phase,HOUR,activityVisible} from './island-state.js?v=240c6f9d27a6';
 
 const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
   island-farmer-field island-farmer-water island-farmer-fishing island-farmer-shears island-farmer-wheat
@@ -21,7 +21,7 @@ const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-wa
   island-cel-seedheads island-cel-reeds island-cel-lilies island-cel-rocks island-cel-jetty
   island-cel-sign island-cel-fence island-cel-bridge island-cel-seed-basket island-cel-driftwood
   island-cel-bramble island-cel-mira island-cel-flowers island-cel-berry-bush island-cel-produce
-  island-cel-can island-cel-rod island-cel-bag island-cel-sprout
+  island-cel-can island-cel-rod island-cel-bag island-cel-sprout island-tilled-bed-dry island-tilled-bed-wet
   island-ui-gold island-ui-sage island-ui-lilac island-ui-coins island-ui-tile
   island-tool-axe island-tree-stump island-wood-stack island-wind-leaf island-wind-grass island-mint-grass island-dune-grass island-shore-shells island-fish-sign`;
 export const islandArt=[...new Set([...sceneArt.split(/\s+/),...tractorArt,...tractorArt.map(id=>id.replace('tractor-','tractor-rider-')),...expeditionArt,...steppingStones,...Object.values(goods).map(item=>item.art)])];
@@ -81,9 +81,13 @@ export class IslandRenderer extends Renderer {
       c.save();c.clip(this.terrain.land);paint(c,this.terrain.regions[i],'#245269a1');c.restore();
     }
     const queue=[];
+    const effect=app.effect;
+    const actionAge=effect?(s.age-(effect.until-effect.duration))/effect.duration:1;
+    const stillCutting=effect?.effect==='clear'&&!effect.interrupted&&!s.settings.reduced&&actionAge<toolContact(effect);
     for (const tile of tiles) for (const p of tile.plants) if (visible(p.x,p.y,Math.max(100,p.w*1.4))) {
       const hidden=p.region>open;
       if (hidden && !['tree','understory'].includes(p.kind)) continue;
+      if (p.field&&s.fields[p.field]&&!(stillCutting&&effect.target?.id===p.field)) continue;
       const isTree=p.kind==='tree', key=isTree?treeKey(p):null;
       const chopped=isTree&&s.treeCuts[key]===3;
       const chopping=app.effect?.effect==='chop'&&app.effect.target?.key===key&&s.age<app.effect.until;
@@ -153,25 +157,31 @@ export class IslandRenderer extends Renderer {
       const [x,y]=scale([tx,ty]);
       if (s.decor[id]&&visible(x,y)) queue.push({y:y+95,draw:()=>this.sprite('island-cove-'+id,x,y,w)});
     }
-    const effect=app.effect;
-    const actionAge=effect?(s.age-(effect.until-effect.duration))/effect.duration:1;
-    const stillCutting=effect?.effect==='clear'&&!effect.interrupted&&!s.settings.reduced&&actionAge<toolContact(effect);
     for (const m of markers) if (activityVisible(s,m)&&visible(m.x,m.y)&&
         (available(m,s.flags)||stillCutting&&m===effect.target)) {
       const {x,y}=m;
       if (m.type==='plot') {
+        const wild=fieldSites[m.id]&&(!s.fields[m.id]||stillCutting&&effect.target?.id===m.id);
+        if (wild) {
+          for (const [dx,dy,w,id] of [[-22,16,47,'island-wind-grass'],[17,5,55,'island-cel-seedheads'],[11,23,38,'island-mint-grass']]) {
+            const grass={x:x+dx,y:y+dy,w,id,kind:'meadow',phase:dx,flip:dx<0};
+            queue.push({y:grass.y,draw:()=>this.windPlant(grass,t,1,0,weather.gust)});
+          }
+          continue;
+        }
         const p=phase(s,m.id), bed=s.beds[m.id];
         const wet=p==='growing'||p==='ready';
-        oval(c,x,y+6,26,14,'#826147');
-        oval(c,x,y+4,24,12,wet?'#816056':'#bd8756');
-        for (let row=-1;row<=1;row++) oval(c,x,y+3+row*5,16-Math.abs(row)*3,1.1,wet?'#a07e6d':'#dca373');
+        const width=fieldSites[m.id]?79:70;
+        oval(c,x,y+10,width*.51,13,'#49633b28');
+        this.sprite(wet?'island-tilled-bed-wet':'island-tilled-bed-dry',x,y+20,width);
+        this.sprite('island-cel-flowers',x+width*.47,y+17,15);
         if (bed) queue.push({y,draw:()=>{
           const progress=(s.age-bed.start)/(bed.ready-bed.start), stage=progress>.7?2:progress>.35?1:0;
           const crop=goods[bed.crop].art??bed.crop;
           this.sprite(p==='dry'?'seed':p==='ready'||goods[bed.crop].art?crop:crop+stage,x,y+7,38,40);
           if (p==='ready') oval(c,x+12,y-20,3,3,'#fff3a8');
         }});
-        else if (m.crop && !s.harvested) this.sprite(goods[m.crop].art??m.crop,x,y+2,18,18,.55);
+        else if (!fieldSites[m.id] && m.crop && !s.harvested) this.sprite(goods[m.crop].art??m.crop,x,y+2,18,18,.55);
       } else if (m.type==='seeds') {
         if (!s.seedsGiven) queue.push({y,draw:()=>{
           this.sprite('island-cel-seed-basket',x,y+8,45);
