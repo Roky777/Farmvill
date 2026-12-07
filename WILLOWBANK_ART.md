@@ -135,3 +135,5 @@ ImageGen supplied six flat flagstone PNGs for the trails, white-flowered wind an
 ## Reclaimed fields
 
 New plots start with a tree and wind-bent tall grass. A chop animation takes the tree down, then the final grass cut reveals the finished bed. ImageGen supplied matching dry and wet tilled-soil PNGs with furrows and low stone edging. Flowers sit along each finished bed's edge.
+
+The hoe uses an original PNG and an animated hand grip. Equip it from the bag to reveal the farm grid in unlocked growing areas. Tall grass takes one cut before tilling. Each square then uses the regular sow, water, and harvest actions. Empty custom beds can be flattened with the gold action while the hoe is equipped.

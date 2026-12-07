@@ -18,6 +18,8 @@ import {toggleTractor} from '../src/willow/island-state.js';
 import {offshore,boatWalkable} from '../src/willow/island-expedition.js';
 import {makeBait,dockUpgrade,sailExpedition,turnInExpedition,chopTree} from '../src/willow/island-state.js';
 import {walkTo} from '../src/willow/island-walk.js';
+import {farmCells,farmTile,farmStep,farmGround,nearTrail} from '../src/willow/island-map.js';
+import {workFarm,hoeAction} from '../src/willow/island-state.js';
 
 const island=()=>({...newIsland(),wake:false});
 const at=(s,id)=>Object.assign(s.player,{x:markerById[id].x,y:markerById[id].y});
@@ -193,6 +195,55 @@ test('every expansion field waits for the tree and grass, then accepts a seed',(
   const loaded=readIsland({getItem:()=>JSON.stringify(s)});
   assert.deepEqual(loaded.fields,s.fields);
   assert.deepEqual(loaded.beds,s.beds);
+});
+
+test('a player can clear, till, plant, harvest and rearrange a saved custom farm',()=>{
+  const s=island();
+  s.tools[3]='hoe';
+  const wild=farmCells.find(cell=>cell.wild&&farmGround(cell,s.flags));
+  const plain=farmCells.find(cell=>!cell.wild&&farmGround(cell,s.flags));
+  for (const cell of [wild,plain]) assert.equal(farmTile(cell.x,cell.y),cell);
+  s.player={...s.player,x:wild.x,y:wild.y};
+  assert.equal(interact(s,wild.id,'wheat').ok,false);
+  assert.equal(hoeAction(s,wild),'Clear grass');
+  assert.equal(workFarm(s,wild.id,true).ok,false);
+  assert.equal(s.energy,100);
+  assert.ok(workFarm(s,wild.id).ok);
+  assert.equal(hoeAction(s,wild),'Till soil');
+  assert.ok(workFarm(s,wild.id).ok);
+  s.bag.wheatSeed=1;
+  assert.ok(interact(s,wild.id,'wheat').ok);
+  assert.equal(workFarm(s,wild.id).ok,false);
+  assert.ok(interact(s,wild.id).ok);
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(loaded.tools[3],'hoe');
+  assert.equal(phase(loaded,wild.id),'growing');
+  tick(loaded,20_000);
+  assert.ok(interact(loaded,wild.id).ok);
+  assert.equal(loaded.bag.wheat,2);
+  assert.ok(workFarm(loaded,wild.id).ok);
+  assert.equal(loaded.farm[wild.id],'cleared');
+  loaded.player={...s.player,x:plain.x,y:plain.y};
+  assert.ok(workFarm(loaded,plain.id).ok);
+  assert.equal(loaded.farm[plain.id],'tilled');
+  assert.equal(workFarm(loaded,'wheat-bed').ok,false);
+});
+
+test('farm squares connect for rows and respect paths, gates, range, and midnight',()=>{
+  const s=island();
+  const home=farmCells.filter(cell=>farmGround(cell,s.flags));
+  assert.ok(home.some(cell=>home.includes(farmTile(cell.x+farmStep.x,cell.y))));
+  assert.ok(home.every(cell=>!nearTrail(cell.x/32,cell.y/32,1.55)));
+  const inland=farmCells.find(cell=>regionAt(cell.x,cell.y)>0);
+  s.player={...s.player,x:inland.x,y:inland.y};
+  assert.equal(workFarm(s,inland.id).ok,false);
+  const [cell]=home;
+  assert.equal(workFarm(s,cell.id).ok,false);
+  s.player={...s.player,x:cell.x,y:cell.y};s.time=MIDNIGHT;
+  assert.equal(workFarm(s,cell.id).ok,false);
+  s.time=0;s.energy=0;
+  assert.equal(workFarm(s,cell.id).ok,false);
+  assert.deepEqual(s.farm,{});
 });
 
 test('reloading preserves clearing progress and keeps fields already earned in older saves',()=>{

@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=240c6f9d27a6';
+import {center, TILE} from './content.js?v=37821c8185bd';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -51,6 +51,16 @@ export const trails = [
   [[180.5,110.5],[206,112],[223,112],[247,117],[272,122],[298,113],[321,113],[346,127],[361,143],[387,143],[412,143],[438,152],[463,153]],
   [[463,153],[472,176],[484,193],[477,225],[456,249],[448,267],[440,287],[437,316],[445,332],[452,336],[475,339]],
 ];
+const trailSegments=trails.flatMap(line=>line.slice(1).map(([x,y],i)=>{
+  const [a,b]=line[i];
+  return {a,b,dx:x-a,dy:y-b};
+}));
+export function nearTrail(x,y,margin) {
+  return trailSegments.some(({a,b,dx,dy})=>{
+    const fraction=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy)));
+    return Math.hypot(x-a-fraction*dx,y-b-fraction*dy)<margin;
+  });
+}
 // Maintained ground around the busiest landmarks, in map tiles.
 export const yards = [
   {x:94.6,y:249.9,rx:2.5,ry:1.2},
@@ -208,6 +218,42 @@ export const fieldSites=Object.fromEntries([
     region:regionAt(x+dx,y+dy)};
   return [field,{...tree,key:treeKey(tree)}];
 }));
+export const farmStep={x:64,y:48};
+const farmAreas=[
+  [107,237,116,245], [122,222,134,228], [196,189,210,197],
+  [216,118,228,127], [409,147,423,157], [443,282,454,288],
+];
+const farmGrid=new Map();
+export const farmCells=[];
+for (const [left,top,right,bottom] of farmAreas) {
+  for (let row=Math.ceil(top*TILE/farmStep.y);(row+.5)*farmStep.y<bottom*TILE;row++) {
+    for (let col=Math.ceil(left*TILE/farmStep.x);(col+.5)*farmStep.x<right*TILE;col++) {
+      const id='farm:'+col+','+row, x=(col+.5)*farmStep.x,y=(row+.5)*farmStep.y;
+      if (nearTrail(x/TILE,y/TILE,1.55) || markers.some(m=>Math.abs(m.x-x)<47&&Math.abs(m.y-y)<35) ||
+          signs.some(({tile:[tx,ty]})=>Math.abs((tx+.5)*TILE-x)<42&&Math.abs((ty+.5)*TILE-y)<33)) continue;
+      const cell={id,x,y,type:'plot',wild:(col*7+row*11+col*row)%11<4};
+      farmGrid.set(id,cell);farmCells.push(cell);
+    }
+  }
+}
+export const farmCell=id=>farmGrid.get(id);
+export const farmTile=(x,y)=>farmCell('farm:'+Math.floor(x/farmStep.x)+','+Math.floor(y/farmStep.y));
+const farmAccess=new WeakMap();
+const farmFlags={'first-brush':true,'fern-path':true,'river-path':true,'shell-path':true};
+export function farmGround(cell,flags) {
+  if (!cell) return false;
+  if (!farmAccess.has(cell)) {
+    let region=0;
+    const dry=[-29,29].every(dx=>[-21,21].every(dy=>{
+      const x=cell.x+dx,y=cell.y+dy;
+      region=Math.max(region,regionAt(x,y),regionAt(x+6,y+5),regionAt(x-6,y-5),
+        regionAt(x+6,y-5),regionAt(x-6,y+5));
+      return !isSand(x/TILE,y/TILE)&&walkable(x,y,farmFlags);
+    }));
+    farmAccess.set(cell,dry?region:Infinity);
+  }
+  return openRegion(flags)>=farmAccess.get(cell);
+}
 export const isSand=(x,y)=>sand.some(shape=>contains(x,y,shape));
 export const isWater=(x,y)=>waters.some(w=>contains(x,y,w.shape));
 export function openRegion(flags) {

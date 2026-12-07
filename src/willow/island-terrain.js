@@ -1,9 +1,9 @@
-import {TILE} from './content.js?v=240c6f9d27a6';
-import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=240c6f9d27a6';
-import {waterBody} from './island-water.js?v=240c6f9d27a6';
-import {noise} from './scenery.js?v=240c6f9d27a6';
-import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, buildings, markers, signs, yards, clearings,fieldSites,treeKey,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=240c6f9d27a6';
+import {TILE} from './content.js?v=37821c8185bd';
+import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=37821c8185bd';
+import {waterBody} from './island-water.js?v=37821c8185bd';
+import {noise} from './scenery.js?v=37821c8185bd';
+import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, nearTrail,buildings, markers, signs, yards, clearings,fieldSites,treeKey,
+  contains, isSand, isWater, regionAt} from './island-map.js?v=37821c8185bd';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
@@ -18,16 +18,6 @@ const appearance = {
   flower:['island-cel-flowers','island-cel-grass'],
   rock:['island-cel-rocks'],
 };
-const trailSegments = trails.flatMap(line=>line.slice(1).map(([x,y],i)=>{
-  const [a,b]=line[i];
-  return {a,b,dx:x-a,dy:y-b};
-}));
-function nearTrail(x,y,margin) {
-  return trailSegments.some(({a,b,dx,dy})=>{
-    const fraction=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy)));
-    return Math.hypot(x-a-fraction*dx,y-b-fraction*dy)<margin;
-  });
-}
 const localFeatures=[...markers.map(({x,y})=>[x/TILE,y/TILE]),
   ...signs.map(({tile:[x,y]})=>[x+.5,y+.5])];
 
@@ -244,6 +234,12 @@ export class IslandTerrain {
       }
     }
     return solids;
+  }
+  farmBlocked(cell,s) {
+    const {x,y}=cell;
+    return this.nearbyObstacles(x,y,77).some(p=>
+      !(p.field&&s.fields[p.field]) && Math.abs(p.x-x)<43 && Math.abs(p.y-y)<37 &&
+      (p.kind==='rock'||s.treeCuts[treeKey(p)]!==3));
   }
   blocks(x,y,chopped,vehicle=false,from,fields={}) {
     return this.nearbyObstacles(x,y,46).some(p=>{
