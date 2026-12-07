@@ -1,7 +1,7 @@
-import {aimCast} from './island-angling.js?v=8a82cbeef176';
-import {requestStatus,requests} from './island-requests.js?v=8a82cbeef176';
-import {TILE} from './content.js?v=8a82cbeef176';
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=8a82cbeef176';
+import {aimCast} from './island-angling.js?v=2d3d22fe575e';
+import {requestStatus,requests} from './island-requests.js?v=2d3d22fe575e';
+import {TILE} from './content.js?v=2d3d22fe575e';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=2d3d22fe575e';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';

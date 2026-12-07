@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {statSync} from 'node:fs';
 import {artFile} from '../src/willow/art.js';
 import {islandArt} from '../src/willow/island-render.js';
-import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration} from '../src/willow/island-farmer.js';
+import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration,farmerPoint,toolTip,toolContact} from '../src/willow/island-farmer.js';
 import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,trails,WALK_SPEED} from '../src/willow/island-map.js';
 import {SAVE,HOUR,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat} from '../src/willow/island-state.js';
 
@@ -247,12 +247,13 @@ test('farmer playback uses eight stride frames across the cardinal and diagonal 
   assert.deepEqual(straightenStick([.7,.6]),[.7,.6]);
 });
 
-test('fishing releases after wind-up and reduced motion keeps a neutral stance',()=>{
+test('fishing releases after wind-up and reduced motion freezes the held rod',()=>{
   const pose=(age,extra={})=>farmerFrame({facing:'southwest',time:age,age,cast:{started:0},...extra});
   assert.equal(pose(castRelease-1).col,0);
   assert.equal(pose(castRelease+1).col,1);
   assert.equal(pose(castRelease+250).col,2);
-  assert.equal(pose(castRelease+1,{reduced:true}).id,'island-farmer-field');
+  assert.equal(pose(castRelease+1,{reduced:true}).col,2);
+  assert.ok(toolTip(pose(castRelease+1,{reduced:true})));
   const duration=visualDuration('water');
   const water=effect=>farmerFrame({facing:'west',age:500,time:500,effect});
   assert.equal(water({effect:'water',until:duration}).col,2);
@@ -426,4 +427,38 @@ test('Mira’s chain rewards each delivery once and requires newer water as path
   assert.ok(completeRequest(loaded).ok);
   assert.equal(requestStatus(loaded),null);
   assert.equal(loaded.coins,170);
+});
+
+
+test('every walking heading has an in-frame hand grip and facing west mirrors the tool',()=>{
+  const headings=['north','south','east','west','northeast','northwest','southeast','southwest'];
+  for (const facing of headings) {
+    for (let step=0;step<8;step++) {
+      const pose=farmerFrame({facing,moving:true,distance:stride*(step+.5)/8,tool:'can'});
+      assert.equal(pose.held.kind,'can');
+      assert.ok(pose.held.hand.every(value=>value>0&&value<160),facing);
+    }
+  }
+  const point={x:200,y:300};
+  const cast={started:0,fight:{holding:true}};
+  const east=farmerFrame({facing:'east',age:410,cast});
+  const west=farmerFrame({facing:'west',age:410,cast});
+  const [eastX,eastY]=farmerPoint(point,east,toolTip(east));
+  const [westX,westY]=farmerPoint(point,west,toolTip(west));
+  assert.equal(eastX+westX,400);
+  assert.equal(eastY,westY);
+});
+
+test('sowing shows the packet through release and watering and shears stay in hand at contact',()=>{
+  const pose=(effect,p)=> {
+    const duration=visualDuration(effect);
+    return farmerFrame({facing:'northwest',age:p*duration,effect:{effect,duration,until:duration}});
+  };
+  assert.equal(pose('plant',.3).held.kind,'seed');
+  assert.equal(pose('plant',.55).held,undefined);
+  for (const effect of ['water','clear']) {
+    const frame=pose(effect,toolContact({effect}));
+    assert.equal(frame.col,2);
+    assert.ok(toolTip(frame));
+  }
 });

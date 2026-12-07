@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=8a82cbeef176';
+import {center, TILE} from './content.js?v=2d3d22fe575e';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;

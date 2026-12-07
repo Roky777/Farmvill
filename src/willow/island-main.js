@@ -1,14 +1,14 @@
-import {Art,artURL} from './art.js?v=8a82cbeef176';
-import {Sound} from './audio.js?v=8a82cbeef176';
-import {clamp,joystick,worldPoint} from './engine.js?v=8a82cbeef176';
-import {farmerHeading,straightenStick,stride,visualDuration} from './island-farmer.js?v=8a82cbeef176';
-import {IslandRenderer,islandArt} from './island-render.js?v=8a82cbeef176';
-import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=8a82cbeef176';
-import {aimCast,findCast,hookFish,workLine} from './island-angling.js?v=8a82cbeef176';
-import {requestStatus,requests} from './island-requests.js?v=8a82cbeef176';
-import {walkTo} from './island-walk.js?v=8a82cbeef176';
+import {Art,artURL} from './art.js?v=2d3d22fe575e';
+import {Sound} from './audio.js?v=2d3d22fe575e';
+import {clamp,joystick,worldPoint} from './engine.js?v=2d3d22fe575e';
+import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=2d3d22fe575e';
+import {IslandRenderer,islandArt} from './island-render.js?v=2d3d22fe575e';
+import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=2d3d22fe575e';
+import {aimCast,findCast,hookFish,workLine} from './island-angling.js?v=2d3d22fe575e';
+import {requestStatus,requests} from './island-requests.js?v=2d3d22fe575e';
+import {walkTo} from './island-walk.js?v=2d3d22fe575e';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,newIsland,readIsland,castFromShore,reel,interact,completeRequest,
-  trade,eat,sleep,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes} from './island-state.js?v=8a82cbeef176';
+  trade,eat,sleep,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes} from './island-state.js?v=2d3d22fe575e';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -320,6 +320,11 @@ export class IslandGame {
     this.renderer.drawIsland(this,time);
     this.refresh();
   }
+  toolAnimationBusy() {
+    const {effect,s}=this;
+    return !!(effect&&!effect.interrupted&&!s.settings.reduced&&
+      s.age<effect.until-effect.duration*(1-toolContact(effect)));
+  }
   move(delta) {
     let [dx,dy]=this.input;
     for (const key of this.keys) {
@@ -337,8 +342,7 @@ export class IslandGame {
     }
     if (!dx&&!dy) return;
     const effect=this.effect;
-    if (effect && ['plant','water','clear','harvest'].includes(effect.effect) &&
-        this.s.age<effect.until-effect.duration+145) return;
+    if (this.toolAnimationBusy()) return;
     const before={x:p.x,y:p.y}, factor=Math.min(stepLimit,delta*WALK_SPEED/1000/Math.max(1,Math.hypot(dx,dy)));
     const x=p.x+dx*factor,y=p.y+dy*factor;
     if (walkable(x,p.y,this.s.flags)) p.x=x;
@@ -422,7 +426,7 @@ export class IslandGame {
     return this.shoreSpots[deep];
   }
   startCast(aim) {
-    if (this.cast || this.dialog.open || this.upright) return;
+    if (this.cast || this.dialog.open || this.upright || this.toolAnimationBusy()) return;
     if (aim && this.s.buckets[aim.target]) {
       this.notify('Collect the catch at the fishing post first.');return;
     }
@@ -435,6 +439,7 @@ export class IslandGame {
     this.resetInput();
     this.cast=cast;
     this.effect=null;
+    this.activeTool='rod';
     this.sound.unlock(this.s.settings,this.area());
     const {x,y,facing}=this.s.player;
     this.s.player.facing=farmerHeading(cast.point[0]-x,cast.point[1]-y,facing);
@@ -492,18 +497,18 @@ export class IslandGame {
     const label=s.time>=MIDNIGHT?'Return to bed':fight?(fight.tugging?'Release to rest':'Hold to reel'):
       this.cast?(paused?'Watch the bobber':'Hook fish'):
       focus?this.label(focus):shore?'Cast':s.time>=BEDTIME||!s.energy?'Return to bed':'Explore';
-    const active=this.cast?'rod':focus?.type==='clear'?'shears':focus?.type==='fish'?'rod':
+    const contextTool=this.cast?'rod':focus?.type==='clear'?'shears':focus?.type==='fish'?'rod':
       focus?.type==='plot'?phase(s,focus.id)==='dry'?'can':'seed':this.activeTool;
     const picture=label==='Cast'?'rod':label==='Explore'||label==='Growing'?null:
       this.cast?'rod':focus?.type==='seeds'?'island-cel-seed-basket':focus?.type==='shop'?(firstSaleFish(s)||'bag'):
       focus?.type==='basket'?'island-tide-basket':focus?.type==='boat'?'island-cove-boat':
-      focus?.type==='berry'?'berry':focus?.type==='plot'||focus?.type==='clear'||focus?.type==='fish'?active:null;
+      focus?.type==='berry'?'berry':focus?.type==='plot'||focus?.type==='clear'||focus?.type==='fish'?contextTool:null;
     const actionKey=label+':'+picture;
     if (this.actionKey!==actionKey) {
       this.actionKey=actionKey;
       this.action.replaceChildren(...(picture?[icon(picture)]:[]),document.createTextNode(label));
     }
-    this.action.disabled=label==='Explore'||label==='Growing'||label==='Basket soaking'||this.dialog.open;
+    this.action.disabled=label==='Explore'||label==='Growing'||label==='Basket soaking'||this.dialog.open||this.toolAnimationBusy();
     this.deepCast.hidden=!(s.sold && shore && !this.dialog.open && !s.buckets[shore.target] && this.shoreAim(true));
     this.fightStatus.hidden=!fight;
     this.action.classList.toggle('line-tugging',!!fight?.tugging);
@@ -513,12 +518,12 @@ export class IslandGame {
       this.fightStatus.setAttribute('aria-valuenow',Math.floor(fight.progress*100));
     }
     this.tray.querySelectorAll('button').forEach(b=>{
-      const pressed=String(b.dataset.tool===active);
+      const pressed=String(b.dataset.tool===this.activeTool);
       if (b.getAttribute('aria-pressed')!==pressed) b.setAttribute('aria-pressed',pressed);
     });
   }
   act(target=this.focus) {
-    if (this.s.wake || this.upright || this.dialog.open) return;
+    if (this.s.wake || this.upright || this.dialog.open || this.toolAnimationBusy()) return;
     this.sound.unlock(this.s.settings,this.area());
     this.route=[];
     if (this.s.time>=MIDNIGHT || !target && !this.cast && !this.shoreAim() && (this.s.time>=BEDTIME || !this.s.energy)) {
@@ -578,6 +583,8 @@ export class IslandGame {
       }
       const effect=target?.type==='clear'?'clear':result.effect;
       const duration=visualDuration(effect);
+      const used={plant:'seed',water:'can',clear:'shears',reel:'rod'}[effect];
+      if (used) this.activeTool=used;
       this.effect={effect,target:result.travel?undefined:target,item:result.item,origin:result.origin,crop:result.crop,duration,until:this.s.age+duration};
       this.sound.play(result.effect,this.s.settings);
       this.save();
@@ -601,6 +608,7 @@ export class IslandGame {
     }));
   }
   selectTool(tool) {
+    if (this.toolAnimationBusy()) return;
     this.activeTool=tool;
     if (tool==='seed') this.show('bag');
     else if (tool==='rod') {
