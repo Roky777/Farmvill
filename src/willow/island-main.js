@@ -1,19 +1,19 @@
-import {Art,artURL} from './art.js?v=36075d9a957d';
-import {Sound} from './audio.js?v=36075d9a957d';
-import {clamp,joystick,worldPoint} from './engine.js?v=36075d9a957d';
-import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=36075d9a957d';
-import {IslandRenderer,islandArt} from './island-render.js?v=36075d9a957d';
+import {Art,artURL} from './art.js?v=a2122b7e1359';
+import {Sound} from './audio.js?v=a2122b7e1359';
+import {clamp,joystick,worldPoint} from './engine.js?v=a2122b7e1359';
+import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=a2122b7e1359';
+import {IslandRenderer,islandArt} from './island-render.js?v=a2122b7e1359';
 import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,fishingWaterBody,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED,fieldSites,treeKey,
-  farmCell,farmCells,farmTile,farmGround} from './island-map.js?v=36075d9a957d';
-import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=36075d9a957d';
-import {requestStatus,requests} from './island-requests.js?v=36075d9a957d';
-import {cabinView,cabinWalkable,closeFixture,tappedFixture,inCabin} from './island-cabin.js?v=36075d9a957d';
-import {islandWeather} from './island-weather.js?v=36075d9a957d';
-import {tractorWalkable,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=36075d9a957d';
-import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=36075d9a957d';
-import {walkTo} from './island-walk.js?v=36075d9a957d';
+  farmCell,farmCells,farmTile,farmGround} from './island-map.js?v=a2122b7e1359';
+import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=a2122b7e1359';
+import {requestStatus,requests} from './island-requests.js?v=a2122b7e1359';
+import {cabinView,cabinWalkable,closeFixture,tappedFixture,inCabin} from './island-cabin.js?v=a2122b7e1359';
+import {islandWeather} from './island-weather.js?v=a2122b7e1359';
+import {tractorWalkable,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=a2122b7e1359';
+import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=a2122b7e1359';
+import {walkTo} from './island-walk.js?v=a2122b7e1359';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,bedSeed,fieldWork,newIsland,readIsland,castFromShore,reel,interact,completeRequest,returnToBed,toolKit,hoeAction,workFarm,clearFarmGround,plotAction,collectLogs,
-  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=36075d9a957d';
+  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=a2122b7e1359';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -571,7 +571,8 @@ export class IslandGame {
       Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y));
     const distance=m=>Math.hypot(m.x-player.x,m.y-player.y);
     const pickup=targets.find(m=>m.type==='seeds');
-    this.focus=pickup??(previous && targets.includes(previous) && distance(previous)-distance(targets[0])<8?previous:targets[0]);
+    const watering=this.manualCan&&targets.find(m=>m.type==='plot'&&plotAction(this.s,m.id,'can')==='water');
+    this.focus=pickup||watering||(previous && targets.includes(previous) && distance(previous)-distance(targets[0])<8?previous:targets[0]);
     if (!this.focus && this.activeTool==='axe') this.focus=this.nearbyTree();
     if (!this.focus) this.focus=this.nearbyLogs();
     if (this.parkedCast && Math.hypot(this.parkedCast.site.x-player.x,this.parkedCast.site.y-player.y)<51) {
@@ -601,10 +602,10 @@ export class IslandGame {
       case 'boat': return m.id==='shell-boat'&&s.gear.rig?'Boat trips':m.name;
       case 'plot': {
         const work=fieldWork(s,m.id);
-        if (work) return work==='tree'?'Chop tree':'Clear grass';
+        if (work) return this.manualCan?'Needs clearing':work==='tree'?'Chop tree':'Clear grass';
         const action=plotAction(s,m.id,this.manualCan?'can':undefined);
         return {plant:'Sow '+crops[this.preferredCrop(m)].name,water:'Water',harvest:'Harvest'}[action]??
-          (phase(s,m.id)==='growing'?'Growing':'Soil watered');
+          ({growing:'Growing',ready:'Crop ready',empty:'Soil watered'}[phase(s,m.id)]);
       }
       case 'fish': return s.buckets[m.id]?'Collect catch':'Cast';
       case 'basket': return s.basket===null?'Set tide basket':s.age<s.basket?'Basket soaking':'Check basket';
@@ -889,7 +890,7 @@ export class IslandGame {
       this.actionKey=actionKey;
       this.action.replaceChildren(...(picture?[icon(picture)]:[]),document.createTextNode(label));
     }
-    this.action.disabled=['Explore','Growing','Soil watered','Crop planted','Tree in the way','Tractor in the way','Basket soaking'].includes(label)||
+    this.action.disabled=['Explore','Growing','Soil watered','Crop ready','Crop planted','Needs clearing','Tree in the way','Tractor in the way','Basket soaking'].includes(label)||
       this.dialog.open||this.toolAnimationBusy();
     const canNudge=!!(this.cast&&s.request>0&&!this.cast.fight&&s.age<this.cast.bite&&!this.drift);
     const secondary=canNudge?'Nudge lure':'Cast farther';

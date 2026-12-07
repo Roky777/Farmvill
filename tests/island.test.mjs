@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {statSync} from 'node:fs';
 import {artFile} from '../src/willow/art.js';
 import {Sound} from '../src/willow/audio.js';
+import {rainStarts} from '../src/willow/island-weather.js';
 import {islandArt} from '../src/willow/island-render.js';
 import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration,farmerPoint,toolTip,toolContact} from '../src/willow/island-farmer.js';
 import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,waterBody,fishingWaterBody,trails,WALK_SPEED,landBank,inlandBanks,fieldSites} from '../src/willow/island-map.js';
@@ -263,6 +264,33 @@ test('watering bare tilled soil costs energy once and planting starts growth imm
   assert.equal(readIsland({getItem:()=>JSON.stringify(s)}).wetSoil['carrot-bed'],true);
   sleep(s);
   assert.deepEqual(s.wetSoil,{});
+});
+
+test('rain waters unlocked beds once, starts dry crops at the time rain arrived, and preserves energy',()=>{
+  const s=island(), id='wheat-bed', storm=rainStarts(s.day);
+  const cell=farmCells.find(item=>farmGround(item,s.flags));
+  s.farm[cell.id]='tilled';
+  at(s,id);
+  s.bag.wheatSeed=1;
+  assert.ok(interact(s,id,'wheat').ok);
+  tick(s,storm-1);
+  assert.equal(phase(s,id),'dry');
+  tick(s,5_001);
+  assert.equal(phase(s,id),'growing');
+  assert.equal(s.beds[id].start,storm);
+  assert.equal(s.energy,100);
+  assert.equal(s.wetSoil[cell.id],true);
+  assert.equal(s.wetSoil['carrot-bed'],true);
+  assert.equal(s.wetSoil['extra-bed'],undefined);
+  assert.equal(s.wetSoil['pumpkin-bed'],undefined);
+  const restored=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.deepEqual(restored.beds,s.beds);
+  assert.equal(interact(restored,id,undefined,'water').ok,false);
+  tick(restored,20_000);
+  assert.equal(plotAction(restored,id,'can'),null);
+  assert.equal(plotAction(restored,id),'harvest');
+  assert.ok(interact(restored,id).ok);
+  assert.equal(restored.wetSoil[id],true);
 });
 
 test('a full bag leaves logs at the cleared tree for later pickup',()=>{

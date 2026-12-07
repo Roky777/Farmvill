@@ -1,9 +1,9 @@
-import {TILE} from './content.js?v=36075d9a957d';
-import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=36075d9a957d';
-import {waterBody} from './island-water.js?v=36075d9a957d';
-import {noise} from './scenery.js?v=36075d9a957d';
+import {TILE} from './content.js?v=a2122b7e1359';
+import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=a2122b7e1359';
+import {waterBody} from './island-water.js?v=a2122b7e1359';
+import {noise} from './scenery.js?v=a2122b7e1359';
 import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, nearTrail,buildings, markers, signs, yards, clearings,fieldSites,treeKey,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=36075d9a957d';
+  contains, isSand, isWater, regionAt} from './island-map.js?v=a2122b7e1359';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;

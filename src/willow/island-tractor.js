@@ -1,5 +1,5 @@
-import {TILE} from './content.js?v=36075d9a957d';
-import {jetty,walkable} from './island-map.js?v=36075d9a957d';
+import {TILE} from './content.js?v=a2122b7e1359';
+import {jetty,walkable} from './island-map.js?v=a2122b7e1359';
 
 export const tractorHome={x:91.7*TILE,y:253.6*TILE,facing:'southeast',riding:false};
 export const TRACTOR_SPEED=232;
