@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {statSync} from 'node:fs';
 import {artFile} from '../src/willow/art.js';
 import {islandArt} from '../src/willow/island-render.js';
-import {farmerFrame,farmerHeading,stride,castRelease,visualDuration} from '../src/willow/island-farmer.js';
+import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration} from '../src/willow/island-farmer.js';
 import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,trails,WALK_SPEED} from '../src/willow/island-map.js';
 import {SAVE,HOUR,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat} from '../src/willow/island-state.js';
 
@@ -217,7 +217,7 @@ test('the first scene has every required PNG and stays within its 5 MB image bud
   assert.ok(bytes<5_000_000,'Opening PNG bytes: '+bytes);
 });
 
-test('farmer playback uses eight stride frames across the six headings',()=>{
+test('farmer playback uses eight stride frames across the cardinal and diagonal headings',()=>{
   const facings=['east','west','southeast','southwest','northeast','northwest'];
   const sample={moving:true,time:10};
   for (const [index,facing] of facings.entries()) {
@@ -225,9 +225,23 @@ test('farmer playback uses eight stride frames across the six headings',()=>{
     assert.deepEqual(poses.map(pose=>pose.col),[0,1,2,3,4,5,6,7]);
     assert.ok(poses.every(pose=>pose.row===Math.floor(index/2)&&pose.flip===(index%2===1)));
   }
-  assert.equal(farmerHeading(0,-1,'west'),'northwest');
-  assert.equal(farmerHeading(0,1,'east'),'southeast');
-  assert.equal(farmerHeading(.2,-1,'northwest'),'northeast');
+  for (const [facing,row] of [['south',0],['north',1]]) {
+    const poses=Array.from({length:8},(_,frame)=>farmerFrame({...sample,facing,distance:(frame+.5)*stride/8}));
+    assert.deepEqual(poses.map(pose=>pose.col),[0,1,2,3,4,5,6,7]);
+    assert.ok(poses.every(pose=>pose.id==='island-farmer-vertical-walk'&&pose.row===row&&!pose.flip));
+    const idle=farmerFrame({facing,moving:false,time:100});
+    assert.equal(idle.id,'island-farmer-vertical-idle');
+    assert.equal(idle.row,row);
+  }
+  assert.equal(farmerHeading(0,-1,'west'),'north');
+  assert.equal(farmerHeading(0,1,'east'),'south');
+  assert.equal(farmerHeading(1,0,'northwest'),'east');
+  assert.equal(farmerHeading(-1,0,'south'),'west');
+  assert.equal(farmerHeading(.2,-1,'northwest'),'north');
+  assert.equal(farmerHeading(1,-1,'north'),'northeast');
+  assert.deepEqual(straightenStick([.08,-.8]),[0,-Math.hypot(.08,.8)]);
+  assert.deepEqual(straightenStick([-.8,.08]),[-Math.hypot(.8,.08),0]);
+  assert.deepEqual(straightenStick([.7,.6]),[.7,.6]);
 });
 
 test('fishing releases after wind-up and reduced motion keeps a neutral stance',()=>{

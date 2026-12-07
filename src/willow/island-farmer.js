@@ -2,21 +2,26 @@ export const stride=62;
 export const castRelease=190;
 
 const headings=[
-  ['east',1,0],['southeast',Math.SQRT1_2,Math.SQRT1_2],['northeast',Math.SQRT1_2,-Math.SQRT1_2],
-  ['west',-1,0],['southwest',-Math.SQRT1_2,Math.SQRT1_2],['northwest',-Math.SQRT1_2,-Math.SQRT1_2],
+  ['east',1,0],['southeast',Math.SQRT1_2,Math.SQRT1_2],['south',0,1],
+  ['southwest',-Math.SQRT1_2,Math.SQRT1_2],['west',-1,0],
+  ['northwest',-Math.SQRT1_2,-Math.SQRT1_2],['north',0,-1],['northeast',Math.SQRT1_2,-Math.SQRT1_2],
 ];
 const directions=Object.fromEntries(headings.map(([name,x,y])=>[name,[x,y]]));
 
+export function straightenStick([x,y]) {
+  const speed=Math.hypot(x,y), margin=.17;
+  if (Math.abs(x)<Math.abs(y)*margin) return [0,Math.sign(y)*speed];
+  if (Math.abs(y)<Math.abs(x)*margin) return [Math.sign(x)*speed,0];
+  return [x,y];
+}
+
 export function farmerHeading(dx,dy,old) {
-  const speed=Math.hypot(dx,dy);
-  if (speed===0) return old;
-  const left=old.endsWith('west');
-  const previous=old==='north'?(left?'northwest':'northeast'):old==='south'?(left?'southwest':'southeast'):old;
-  const [px,py]=directions[previous]??[0,0];
-  let picked=previous, score=px*dx+py*dy+.08*speed;
+  if (dx===0) return dy<0?'north':dy>0?'south':old;
+  if (dy===0) return dx<0?'west':'east';
+  const speed=Math.hypot(dx,dy), [px,py]=directions[old]??[0,0];
+  let picked=old, score=px*dx+py*dy+.045*speed;
   for (const [name,x,y] of headings) {
-    const carry=Math.abs(dx)<Math.abs(dy)*.22&&name.endsWith(left?'west':'east')?.06*speed:0;
-    const dot=x*dx+y*dy+carry;
+    const dot=x*dx+y*dy;
     if (dot>score) { picked=name;score=dot; }
   }
   return picked;
@@ -45,8 +50,14 @@ export function farmerFrame({facing,moving,distance,age,time,cast,effect,reduced
   const row=facing.startsWith('north')?2:facing.startsWith('south')?1:0;
   const flip=facing.endsWith('west');
   const pose=(id,col,stretch=1,shift=0)=>({id,col,row,flip,stretch,shift});
-  if (reduced) return pose('island-farmer-field',0);
-  if (moving) return pose('island-farmer-walk',Math.floor(distance/stride*8)%8);
+  const vertical=facing==='north'||facing==='south';
+  const verticalPose=(id,col,stretch=1)=>({id,col,row:facing==='north'?1:0,flip:false,stretch,shift:0});
+  const idle=stretch=>vertical?verticalPose('island-farmer-vertical-idle',0,stretch):pose('island-farmer-field',0,stretch);
+  if (reduced) return idle(1);
+  if (moving) {
+    const step=Math.floor(distance/stride*8)%8;
+    return vertical?verticalPose('island-farmer-vertical-walk',step):pose('island-farmer-walk',step);
+  }
   if (cast) {
     const elapsed=age-cast.started;
     if (elapsed<castRelease) return pose('island-farmer-fishing',0);
@@ -64,5 +75,5 @@ export function farmerFrame({facing,moving,distance,age,time,cast,effect,reduced
     const swing=Math.sin(t*Math.PI);
     return pose(action.sheet,col,1+swing*.025,-(action.lift??0)*swing);
   }
-  return pose('island-farmer-field',0,1+Math.sin(time/430)*.017);
+  return idle(1+Math.sin(time/430)*.017);
 }

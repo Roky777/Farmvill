@@ -1,12 +1,12 @@
-import {Art,artURL} from './art.js?v=aee7a0551ade';
-import {Sound} from './audio.js?v=aee7a0551ade';
-import {clamp,joystick,worldPoint} from './engine.js?v=aee7a0551ade';
-import {farmerHeading,stride,visualDuration} from './island-farmer.js?v=aee7a0551ade';
-import {IslandRenderer,islandArt} from './island-render.js?v=aee7a0551ade';
-import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=aee7a0551ade';
-import {walkTo} from './island-walk.js?v=aee7a0551ade';
+import {Art,artURL} from './art.js?v=f3e9a17460b5';
+import {Sound} from './audio.js?v=f3e9a17460b5';
+import {clamp,joystick,worldPoint} from './engine.js?v=f3e9a17460b5';
+import {farmerHeading,straightenStick,stride,visualDuration} from './island-farmer.js?v=f3e9a17460b5';
+import {IslandRenderer,islandArt} from './island-render.js?v=f3e9a17460b5';
+import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=f3e9a17460b5';
+import {walkTo} from './island-walk.js?v=f3e9a17460b5';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,newIsland,readIsland,castAt,reel,interact,
-  trade,eat,sleep,tick,releaseCatch,firstSaleFish} from './island-state.js?v=aee7a0551ade';
+  trade,eat,sleep,tick,releaseCatch,firstSaleFish} from './island-state.js?v=f3e9a17460b5';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -192,7 +192,7 @@ export class IslandGame {
     this.joystick.style.left=(p.x-bounds.left)+'px';
     this.joystick.style.top=(p.y-bounds.top)+'px';
     this.stick.style.transform='translate('+dx+'px,'+dy+'px)';
-    this.input=joystick(dx,dy,r);
+    this.input=straightenStick(joystick(dx,dy,r));
   }
   tapWorld(event) {
     const {x,y}=worldPoint(this.canvas,this.view,event);
@@ -308,12 +308,13 @@ export class IslandGame {
     const x=p.x+dx*factor,y=p.y+dy*factor;
     if (walkable(x,p.y,this.s.flags)) p.x=x;
     if (walkable(p.x,y,this.s.flags)) p.y=y;
-    p.facing=farmerHeading(dx,dy,p.facing);
-    this.moving=p.x!==before.x||p.y!==before.y;
+    const movedX=p.x-before.x,movedY=p.y-before.y;
+    this.moving=movedX!==0||movedY!==0;
+    p.facing=this.moving?farmerHeading(movedX,movedY,p.facing):farmerHeading(dx,dy,p.facing);
     if (!this.moving) this.route=[];
     else {
       if (effect) effect.interrupted=true;
-      const travelled=Math.hypot(p.x-before.x,p.y-before.y);
+      const travelled=Math.hypot(movedX,movedY);
       this.distance=(this.distance+travelled)%stride;
       this.stepDistance+=travelled;
       if (this.stepDistance>=stride/2) {

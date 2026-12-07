@@ -1,14 +1,14 @@
-import {Renderer} from './render.js?v=af70ec6dc8d4';
-import {noise} from './scenery.js?v=af70ec6dc8d4';
-import {farmerFrame,castRelease,stride} from './island-farmer.js?v=af70ec6dc8d4';
-import {TILE} from './content.js?v=af70ec6dc8d4';
-import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=af70ec6dc8d4';
-import {IslandTerrain, paint, oval} from './island-terrain.js?v=af70ec6dc8d4';
-import {breeze,brushBend} from './island-breeze.js?v=af70ec6dc8d4';
-import {IslandWater} from './island-water.js?v=af70ec6dc8d4';
-import {goods,phase,HOUR} from './island-state.js?v=af70ec6dc8d4';
+import {Renderer} from './render.js?v=f3e9a17460b5';
+import {noise} from './scenery.js?v=f3e9a17460b5';
+import {farmerFrame,castRelease,stride} from './island-farmer.js?v=f3e9a17460b5';
+import {TILE} from './content.js?v=f3e9a17460b5';
+import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=f3e9a17460b5';
+import {IslandTerrain, paint, oval} from './island-terrain.js?v=f3e9a17460b5';
+import {breeze,brushBend} from './island-breeze.js?v=f3e9a17460b5';
+import {IslandWater} from './island-water.js?v=f3e9a17460b5';
+import {goods,phase,HOUR} from './island-state.js?v=f3e9a17460b5';
 
-export const islandArt=('island-cabin island-grass-texture island-trail-texture island-sand-texture island-farmer-walk island-farmer-field island-farmer-water island-farmer-fishing island-farmer-shears island-farmer-wheat island-farmer-hands island-cabin-wake house shop mira wheat carrot strawberry pumpkin '+
+export const islandArt=('island-cabin island-grass-texture island-trail-texture island-sand-texture island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle island-farmer-field island-farmer-water island-farmer-fishing island-farmer-shears island-farmer-wheat island-farmer-hands island-cabin-wake house shop mira wheat carrot strawberry pumpkin '+
   'island-grass-sweep island-grass-seedheads island-grass-flowers island-jungle-leaves island-jungle-vines island-jungle-palm wheat0 wheat1 wheat2 carrot0 carrot1 carrot2 strawberry0 strawberry1 strawberry2 pumpkin0 pumpkin1 pumpkin2 '+
   'island-jetty island-reeds island-lilies island-driftwood island-signpost island-market-display soil wet seed can bag board berry bread bramble dreamOak dreamWillow dreamCherry alder peachTree hydrangea '+
   'dreamGrass dreamGrassAlt clover poppies lupines buttercups mintFescue freshFern mossRock creekPebbles bridge reed fence '+
