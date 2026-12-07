@@ -4,9 +4,9 @@ Serve this directory over HTTP and open its root page. In the development worksp
 
 ## Play
 
-Wake up inside the cabin and take the seed basket when you step outside. Sow and water at the two garden beds. Follow the path to the pond jetty, cast, and reel when you see the splash. Mira buys your first fish at the counter. Clear brambles to open the island's old paths, or head down to Cove Beach for a longer walk. Wild berries and bread restore energy. Rest in the cabin when night falls.
+Wake beside the bed, go outside, then sow and water at the two garden beds. Walk up to a bank and tap reachable water, or use the gold **Cast** button. Hook the fish when the bobber splashes. Hold the gold button or E to reel and release it when the fish tugs. You can skip the reel challenge from the Bag settings.
 
-After your first sale, look for the lilac **Cast deeper** button at fishing spots. You can also set the tide basket at Cove Beach and check it after two island hours. Mira trades certain catches for cabin decorations. Once you open Shell Beach, her rowboat gives you a shortcut between the two beaches.
+Sell your first fish to Mira to open deeper casts and her first request. Each request shows the catch, where to look, and the reward. Start with a Goldfish and Wheat, then follow the requests through Fern Hollow, Willow River and Shell Beach. At Cove Beach, the tide basket can catch a sandfish while you explore. Wild berries and bread restore energy. Rest in the cabin when night falls.
 
 - **Touch** — drag anywhere on the left half of the play area to move. Tap the gold button to interact. Play in landscape.
 - **Keyboard** — arrows or WASD to move, E or Space to interact, I to open the bag. Press 1 to choose seeds.

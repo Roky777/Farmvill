@@ -1,8 +1,8 @@
-import {TILE} from './content.js?v=3607bafc70b5';
-import {markers,waters,contains,outline,crossing} from './island-map.js?v=3607bafc70b5';
-import {fishingPoint} from './island-state.js?v=3607bafc70b5';
-import {noise} from './scenery.js?v=3607bafc70b5';
-import {breezeCycle,phaseAngle} from './island-breeze.js?v=3607bafc70b5';
+import {TILE} from './content.js?v=8a82cbeef176';
+import {markers,waters,contains,outline,crossing} from './island-map.js?v=8a82cbeef176';
+import {fishingPoint} from './island-state.js?v=8a82cbeef176';
+import {noise} from './scenery.js?v=8a82cbeef176';
+import {breezeCycle,phaseAngle} from './island-breeze.js?v=8a82cbeef176';
 
 const ponds=new Set(['pond-fish','lily-fish','fern-fish']);
 const fishingSpots=markers.filter(marker=>marker.type==='fish').map(marker=>({
@@ -84,7 +84,7 @@ export class IslandWater {
         if (ponds.has(marker.id)) for (const [dx,dy] of lilyOffsets) {
           if (!visible(px+dx,py+dy,20)||waterBody(px+dx,py+dy)!==index) continue;
           const wobble=time?Math.sin(time/1120+dx)*3.6:0;
-          sprite('island-lilies',px+dx+wobble*.45,py+dy+wobble,25+noise(dx,dy)*18,32,1,dx<0);
+          sprite('island-cel-lilies',px+dx+wobble*.45,py+dy+wobble,25+noise(dx,dy)*18,32,1,dx<0);
         }
         if (marker.id!==castTarget) {
           this.poolRings(c,px,py,time);

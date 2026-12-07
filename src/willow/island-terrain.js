@@ -1,19 +1,19 @@
-import {TILE} from './content.js?v=3607bafc70b5';
-import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=3607bafc70b5';
-import {waterBody} from './island-water.js?v=3607bafc70b5';
-import {noise} from './scenery.js?v=3607bafc70b5';
+import {TILE} from './content.js?v=8a82cbeef176';
+import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=8a82cbeef176';
+import {waterBody} from './island-water.js?v=8a82cbeef176';
+import {noise} from './scenery.js?v=8a82cbeef176';
 import {outline, regions, waters, crossing, sand, trails, buildings, markers, signs, yards, clearings,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=3607bafc70b5';
+  contains, isSand, isWater, regionAt} from './island-map.js?v=8a82cbeef176';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
 const CACHE_LIMIT = 32;
 const scale = point => point.map(n=>n*TILE);
 const appearance = {
-  tree:['island-cel-oak','dreamWillow','island-cel-blossom','alder','island-cel-oak'],
-  grass:['dreamGrass','dreamGrassAlt','mintFescue','island-cel-fern'],
-  flower:['poppies','buttercups','lupines','clover','hydrangea'],
-  rock:['mossRock','creekPebbles'],
+  tree:['island-cel-oak','island-cel-willow','island-cel-blossom','island-cel-willow','island-cel-oak'],
+  grass:['island-cel-leaves','island-cel-fern','island-cel-seedheads'],
+  flower:['island-cel-flowers','island-cel-grass'],
+  rock:['island-cel-rocks'],
 };
 const trailSegments = trails.flatMap(line=>line.slice(1).map(([x,y],i)=>{
   const [a,b]=line[i];
@@ -62,10 +62,10 @@ function insideClearing(x,y) {
 
 const landmarkTrees = [
   [87.1,245.2,'island-cel-canopy',188], [100.7,243.2,'island-cel-blossom',112],
-  [103.7,250.2,'island-jungle-palm',130], [89,257.1,'island-jungle-palm',148],
-  [125,252,'island-jungle-palm',119], [148,247,'island-cel-canopy',172],
+  [103.7,250.2,'island-cel-palm',130], [89,257.1,'island-cel-palm',148],
+  [125,252,'island-cel-palm',119], [148,247,'island-cel-canopy',172],
   [106,228,'island-cel-blossom',105], [195,171.8,'island-cel-canopy',175],
-  [206,168,'island-jungle-palm',153],
+  [206,168,'island-cel-palm',153],
 ];
 function canopyAt(cx,cy) {
   const spacing=128, cells=CHUNK/spacing, trees=[];
@@ -80,7 +80,7 @@ function canopyAt(cx,cy) {
         isWater(x,y) || isSand(x,y) || nearTrail(x,y,2.2) || insideClearing(x,y) ||
         localFeatures.some(([fx,fy])=>Math.hypot(fx-x,fy-y)<3.4) ||
         landmarkTrees.some(([tx,ty])=>Math.hypot(tx-x,ty-y)<4)) continue;
-    const choices=jungle?['island-cel-canopy','island-jungle-palm','dreamWillow','island-cel-canopy']:appearance.tree;
+    const choices=jungle?['island-cel-canopy','island-cel-palm','island-cel-willow','island-cel-canopy']:appearance.tree;
     const index=Math.floor(noise(col-91,row)*choices.length);
     trees.push({x:px,y:py,id:choices[index],kind:'tree',region,w:jungle?118+noise(col,row+15)*61:78+noise(col,row+15)*48,
       phase:noise(row,col)*6.28,flip:noise(col-1,row)>.5});
@@ -141,7 +141,7 @@ function meadowAt(cx,cy) {
       if (Math.floor(x/CHUNK)!==cx||Math.floor(y/CHUNK)!==cy||waterBody(x,y)!==null||isSand(tx,ty)||
           nearTrail(tx,ty,1.72)||localFeatures.some(([px,py])=>Math.hypot(px-tx,py-ty)<2.1)||
           buildings.some(({rect:[a,b,d,e]})=>tx>a-1.65&&tx<d+1.65&&ty>b-1.1&&ty<e+1.25)) continue;
-      const phase=noise(i,index+321), id=phase<.48?'island-cel-fern':phase<.69?'island-grass-seedheads':'island-cel-grass';
+      const phase=noise(i,index+321), id=phase<.48?'island-cel-fern':phase<.69?'island-cel-seedheads':'island-cel-grass';
       blades.push({x,y,id,kind:'meadow',region:regionAt(x,y),w:45+noise(i,index+39)*46,phase:phase*6.28,flip:phase<.37});
     }
   }
@@ -179,7 +179,6 @@ export class IslandTerrain {
   constructor(art) {
     this.art=art;
     this.cache=new Map();
-    this.patterns=new Map();
     this.land=pathFor(outline);
     this.regions=regions.map(({shape})=>pathFor(shape));
     this.shore=sand.map(shape=>pathFor(shape,true,150));
@@ -200,13 +199,6 @@ export class IslandTerrain {
     }
     return tiles;
   }
-  material(context,name) {
-    if (!this.patterns.has(name)) {
-      const texture=this.art.get('island-'+name+'-texture');
-      this.patterns.set(name,context.createPattern(texture,'repeat'));
-    }
-    return this.patterns.get(name);
-  }
   chunk(col,row) {
     const key=col+','+row, cached=this.cache.get(key);
     if (cached) {
@@ -218,16 +210,13 @@ export class IslandTerrain {
     image.width=image.height=CHUNK;
     const c=image.getContext('2d'), entries=foliageAt(col,row);
     c.translate(-x,-y);
-    c.fillStyle='#4b80b6';c.fillRect(x,y,CHUNK,CHUNK);
-    for (const [w,color] of [[78,'#5eb4d0'],[49,'#73c6d4'],[23,'#9dded8'],[7,'#dcfae8']]) {
+    c.fillStyle='#386db6';c.fillRect(x,y,CHUNK,CHUNK);
+    for (const [w,color] of [[78,'#4a9ed7'],[49,'#61c8de'],[23,'#88e1e2'],[7,'#d5fff1']]) {
       paint(c,this.land,null,w,color);
     }
-    paint(c,this.land,'#a5ca86');
+    paint(c,this.land,'#a1d376');
     c.save();c.clip(this.land);
     this.regions.forEach((path,i)=>paint(c,path,regions[i].color,4,regions[i].color));
-    c.globalAlpha=.27;
-    c.fillStyle=this.material(c,'grass');c.fillRect(x,y,CHUNK,CHUNK);
-    c.globalAlpha=1;
     for (let gy=row-1;gy<=row+1;gy++) for (let gx=col-1;gx<=col+1;gx++) {
       for (let i=0;i<13;i++) {
         const px=(gx+noise(i,gx*81+9))*CHUNK,py=(gy+noise(i,gy*65+19))*CHUNK;
@@ -248,17 +237,16 @@ export class IslandTerrain {
     for (let sy=row-1;sy<=row+1;sy++) for (let sx=col-1;sx<=col+1;sx++) {
       const trees=sx===col&&sy===row?entries.plants:canopyAt(sx,sy);
       for (const plant of trees) {
-        if (plant.kind!=='tree'||!['island-cel-canopy','island-jungle-palm'].includes(plant.id)) continue;
+        if (plant.kind!=='tree'||!['island-cel-canopy','island-cel-palm'].includes(plant.id)) continue;
         const px=plant.x+12,py=plant.y-10,spread=plant.w*.86,h=spread*.65;
         if (px+spread<x||px-spread>x+CHUNK||py+h<y||py-h>y+CHUNK) continue;
         const shade=c.createRadialGradient(px,py,0,px,py,spread);
-        shade.addColorStop(0,'#295d653b');shade.addColorStop(1,'#295d6500');
+        shade.addColorStop(0,'#225d714b');shade.addColorStop(1,'#295d6500');
         oval(c,px,py,spread,h,shade);
       }
     }
     for (const path of this.shore) {
-      paint(c,path,'#f0d9af',21,'#ccbf7973');
-      c.globalAlpha=.42;paint(c,path,this.material(c,'sand'));c.globalAlpha=1;
+      paint(c,path,'#f4d29c',21,'#ccbf7973');
     }
     for (let i=0;i<145;i++) {
       const px=x+noise(i,col*73+23)*CHUNK,py=y+noise(i,row*59+17)*CHUNK;
@@ -266,27 +254,24 @@ export class IslandTerrain {
         isSand(px/TILE,py/TILE)?(i%2?'#ba9c6563':'#fff0bf'):(i%2?'#598e483b':'#faffba69'));
     }
     c.lineJoin='round';
-    for (const path of [...this.trails,...this.yards]) paint(c,path,'#d2b887',4,'#b4946230');
-    c.globalAlpha=.25;
-    for (const path of this.trails) paint(c,path,this.material(c,'trail'));
-    c.globalAlpha=1;
+    for (const path of [...this.trails,...this.yards]) paint(c,path,'#dcb176',4,'#b4946230');
     for (const shore of this.shore) {
       c.save();c.clip(shore);
       c.globalAlpha=.83;
-      for (const path of this.trails) paint(c,path,'#ebcfac');
+      for (const path of this.trails) paint(c,path,'#efc48c');
       c.restore();
     }
     for (const [index,path] of this.waters.entries()) {
       const river=waters[index].type==='river';
-      paint(c,path,river?'#508fae':'#529cb6',15,'#628f6c');
+      paint(c,path,river?'#388fbf':'#328db6',15,'#628f6c');
       c.save();c.clip(path);
-      paint(c,path,null,44,river?'#60b1c0':'#66bdc9');
-      paint(c,path,null,21,river?'#81cfd1':'#91d7d1');
-      paint(c,path,null,6,'#b3e1cb');
+      paint(c,path,null,44,river?'#45b9cf':'#52bfd2');
+      paint(c,path,null,21,river?'#6bd7dd':'#7fdfdc');
+      paint(c,path,null,6,'#b3f0d3');
       c.restore();
     }
     c.restore();
-    const [a,b,d,e]=crossing.map(n=>n*TILE), bridge=this.art.get('bridge');
+    const [a,b,d,e]=crossing.map(n=>n*TILE), bridge=this.art.get('island-cel-bridge');
     if (bridge && x<d && x+CHUNK>a && y<e+22 && y+CHUNK>b-22) c.drawImage(bridge,a,b-8,d-a,e-b+16);
     const tile={x,y,image,...entries};
     this.cache.set(key,tile);

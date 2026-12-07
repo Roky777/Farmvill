@@ -7,6 +7,9 @@ import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDurat
 import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,trails,WALK_SPEED} from '../src/willow/island-map.js';
 import {SAVE,HOUR,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat} from '../src/willow/island-state.js';
 
+import {aimCast,findCast,hookFish,workLine} from '../src/willow/island-angling.js';
+import {requestStatus} from '../src/willow/island-requests.js';
+import {castFromShore,completeRequest} from '../src/willow/island-state.js';
 import {walkTo} from '../src/willow/island-walk.js';
 
 const island=()=>({...newIsland(),wake:false});
@@ -337,4 +340,90 @@ test('the boat comes after both shores have been explored and travels in both di
   assert.ok(interact(s,'shell-boat').ok);
   assert.equal(s.player.y,markerById['cove-boat'].y);
   assert.equal(readIsland({getItem:()=>JSON.stringify(s)}).boat,true);
+});
+
+test('casts start from different banks, stay in open water, and reward resting a tugging line',()=>{
+  const s=island();
+  s.sold=true;
+  at(s,'pond-fish');
+  const bank={...s.player,x:s.player.x-70};
+  assert.equal(canInteract(bank,markerById['pond-fish'],s.flags),false);
+  s.player=bank;
+  assert.equal(aimCast(s,{x:bank.x,y:bank.y-75}),null);
+  assert.equal(aimCast(s,{x:Infinity,y:0}),null);
+  const aim=findCast(s,true);
+  assert.equal(aim.target,'pond-fish');
+  assert.equal(aim.depth,'deep');
+  const cast=castFromShore(s,aim);
+  assert.equal(hookFish(s,cast),false);
+  tick(s,cast.bite-s.age);
+  assert.equal(hookFish(s,cast),true);
+  assert.equal(reel(s,cast).ok,false);
+  let result, touchedTug=false;
+  for (let frame=0;frame<260&&!result;frame++) {
+    cast.fight.holding=!cast.fight.tugging;
+    tick(s,30);
+    result=workLine(s,cast,30);
+    touchedTug||=cast.fight.tugging;
+  }
+  assert.equal(result,'landed');
+  assert.equal(touchedTug,true);
+  assert.equal(reel(s,cast).item,'goldfish');
+});
+
+test('holding through every tug can lose a later fish without charging energy',()=>{
+  const s=island();
+  s.sold=true;
+  at(s,'pond-fish');
+  const cast=castFromShore(s,findCast(s,true));
+  tick(s,cast.bite-s.age);
+  assert.ok(hookFish(s,cast));
+  cast.fight.holding=true;
+  let result;
+  for (let i=0;i<160&&!result;i++) {
+    tick(s,30);
+    result=workLine(s,cast,30);
+  }
+  assert.equal(result,'escaped');
+  assert.equal(s.energy,100);
+  assert.deepEqual(s.bag,{});
+});
+
+test('Mira’s chain rewards each delivery once and requires newer water as paths open',()=>{
+  const s=island();
+  s.sold=true;
+  at(s,'mira-shop');
+  s.bag={goldfish:1,wheat:1};
+  assert.equal(completeRequest(s).ok,false);
+  s.fieldCatches={'pond-fish':{goldfish:true}};
+  assert.equal(requestStatus(s).ready,true);
+  assert.ok(completeRequest(s).ok);
+  assert.equal(s.request,1);
+  assert.equal(s.coins,26);
+  assert.deepEqual(s.bag,{});
+  assert.equal(completeRequest(s).ok,false);
+  assert.equal(requestStatus(s).gate,'fern-path');
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(loaded.request,1);
+  assert.deepEqual(loaded.fieldCatches,s.fieldCatches);
+  Object.assign(loaded.flags,{'first-brush':true,'fern-path':true});
+  loaded.bag.pebblefish=1;
+  loaded.fieldCatches['fern-fish']={pebblefish:true};
+  assert.ok(completeRequest(loaded).ok);
+  loaded.flags['river-path']=true;
+  at(loaded,'river-fish');
+  assert.equal(castFromShore(loaded,findCast(loaded,true)).item,'stripefin');
+  at(loaded,'mira-shop');
+  loaded.bag.stripefin=1;
+  loaded.fieldCatches['river-fish']={stripefin:true};
+  assert.ok(completeRequest(loaded).ok);
+  loaded.flags['shell-path']=true;
+  at(loaded,'shell-fish');
+  assert.equal(castFromShore(loaded,findCast(loaded,true)).item,'shorecrab');
+  at(loaded,'mira-shop');
+  loaded.bag={shorecrab:1,seaBean:1};
+  loaded.fieldCatches['shell-fish']={shorecrab:true};
+  assert.ok(completeRequest(loaded).ok);
+  assert.equal(requestStatus(loaded),null);
+  assert.equal(loaded.coins,170);
 });

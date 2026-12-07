@@ -1,12 +1,14 @@
-import {Art,artURL} from './art.js?v=3607bafc70b5';
-import {Sound} from './audio.js?v=3607bafc70b5';
-import {clamp,joystick,worldPoint} from './engine.js?v=3607bafc70b5';
-import {farmerHeading,straightenStick,stride,visualDuration} from './island-farmer.js?v=3607bafc70b5';
-import {IslandRenderer,islandArt} from './island-render.js?v=3607bafc70b5';
-import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=3607bafc70b5';
-import {walkTo} from './island-walk.js?v=3607bafc70b5';
-import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,newIsland,readIsland,castAt,reel,interact,
-  trade,eat,sleep,tick,releaseCatch,firstSaleFish,activityVisible,fishingPoint,cabinRewards,boatPrice,soundscapes} from './island-state.js?v=3607bafc70b5';
+import {Art,artURL} from './art.js?v=8a82cbeef176';
+import {Sound} from './audio.js?v=8a82cbeef176';
+import {clamp,joystick,worldPoint} from './engine.js?v=8a82cbeef176';
+import {farmerHeading,straightenStick,stride,visualDuration} from './island-farmer.js?v=8a82cbeef176';
+import {IslandRenderer,islandArt} from './island-render.js?v=8a82cbeef176';
+import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED} from './island-map.js?v=8a82cbeef176';
+import {aimCast,findCast,hookFish,workLine} from './island-angling.js?v=8a82cbeef176';
+import {requestStatus,requests} from './island-requests.js?v=8a82cbeef176';
+import {walkTo} from './island-walk.js?v=8a82cbeef176';
+import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,newIsland,readIsland,castFromShore,reel,interact,completeRequest,
+  trade,eat,sleep,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes} from './island-state.js?v=8a82cbeef176';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -22,7 +24,8 @@ function button(label,click,cls='') {
   node.addEventListener('click',click);
   return node;
 }
-const icon=(id,alt='')=>el('img',{src:artURL(goods[id]?.art??id),alt,draggable:'false'});
+const artAliases={seed:'island-cel-seed',can:'island-cel-can',rod:'island-cel-rod',shears:'island-cel-shears',bag:'island-cel-bag'};
+const icon=(id,alt='')=>el('img',{src:artURL(goods[id]?.art??artAliases[id]??id),alt,draggable:'false'});
 
 export class IslandGame {
   constructor() {
@@ -55,11 +58,18 @@ export class IslandGame {
     this.frame.classList.add('island-game');
     byId('balance').after(this.status=el('div',{class:'island-status'}));
     byId('objective').replaceWith(this.hint=el('p',{class:'island-hint',role:'status'}));
+    byId('bag').querySelector('img').src=artURL('island-cel-bag');
     byId('journal').hidden=true;
     byId('pause').hidden=true;
     this.frame.append(this.wake=button('Wake up',()=>this.wakeUp(),'island-wake primary'));
     this.wake.hidden=true;
-    this.action.before(this.deepCast=button('Cast deeper',()=>this.act(this.focus,'deep'),'island-deep-cast'));
+    this.action.before(this.deepCast=button('Cast farther',()=>this.startCast(this.shoreAim(true)),'island-deep-cast'));
+    this.fightFill=el('i');
+    const gauge=el('span',{class:'island-line-track'});
+    gauge.append(this.fightFill);
+    this.action.before(this.fightStatus=el('div',{class:'island-line-meter',role:'progressbar','aria-label':'Fish reeled in','aria-valuemin':'0','aria-valuemax':'100'}));
+    this.fightStatus.append(gauge);
+    this.fightStatus.hidden=true;
     this.deepCast.hidden=true;
     this.insideReady=false;
     this.tray=el('div',{class:'island-tray','aria-label':'Tools'});
@@ -90,7 +100,19 @@ export class IslandGame {
     requestAnimationFrame(time=>this.animate(time));
   }
   bind() {
-    this.action.onclick=()=>this.act();
+    this.action.onclick=event=>{
+      if ((!this.lineGesture&&!this.cast?.fight)||event.detail===0) this.act();
+      this.lineGesture=false;
+    };
+    this.action.onpointerdown=event=>{
+      this.lineGesture=!!this.cast?.fight && event.button===0;
+      if (!this.lineGesture) return;
+      this.action.setPointerCapture(event.pointerId);
+      this.holdLine(true);
+    };
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+      this.action.addEventListener(type,()=>this.holdLine(false));
+    }
     byId('bag').onclick=()=>this.dialog.open?this.dialog.close():this.show('bag');
     byId('close-sheet').onclick=()=>this.dialog.close();
     this.dialog.addEventListener('close',()=>{
@@ -118,15 +140,25 @@ export class IslandGame {
         this.keys.add(key);
         this.route=[];
         this.cast=null;
+      } else if (key==='escape' && this.cast) {
+        event.preventDefault();this.cast=null;
       } else if (!event.repeat && key==='i') {
         event.preventDefault();this.show('bag');
-      } else if (!event.repeat && (key==='e'||key===' '&&event.target.tagName!=='BUTTON')) {
-        event.preventDefault();this.act();
+      } else if (key==='e'||key===' '&&(this.cast?.fight||event.target.tagName!=='BUTTON') ||
+          key==='enter'&&this.cast?.fight&&event.target===this.action) {
+        event.preventDefault();
+        if (!event.repeat) {
+          if (this.cast?.fight) this.holdLine(true);
+          else this.act();
+        }
       } else if (/^[1-4]$/.test(key)) {
         this.selectTool(this.s.tools[Number(key)-1]);
       }
     });
-    window.addEventListener('keyup',event=>this.keys.delete(event.key.toLowerCase()));
+    window.addEventListener('keyup',event=>{
+      this.keys.delete(event.key.toLowerCase());
+      if (['e',' ','enter'].includes(event.key.toLowerCase())) this.holdLine(false);
+    });
     this.canvas.addEventListener('pointerdown',event=>this.pointerDown(event));
     this.canvas.addEventListener('pointermove',event=>this.pointerMove(event));
     for (const event of ['pointerup','pointercancel','lostpointercapture']) {
@@ -156,6 +188,7 @@ export class IslandGame {
     this.renderer.resize(this.view);
   }
   resetInput() {
+    this.holdLine(false);
     this.keys.clear();
     this.route=[];
     this.releaseStick();
@@ -200,7 +233,9 @@ export class IslandGame {
     const {x,y}=worldPoint(this.canvas,this.view,event);
     const nearby=markers.filter(m=>activityVisible(this.s,m)&&(m.type!=='seeds'||!this.s.seedsGiven)&&canInteract(this.s.player,m,this.s.flags)&&Math.hypot(x-m.x,y-m.y)<29)
       .sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y));
-    if (nearby.length && !this.cast) this.act(nearby[0]);
+    const aim=!this.cast&&aimCast(this.s,{x,y});
+    if (aim && !this.s.buckets[aim.target]) this.startCast(aim);
+    else if (nearby.length && !this.cast) this.act(nearby[0]);
     else {
       const route=walkTo(this.s.player,{x,y},this.s.flags);
       if (route.length) { this.cast=null;this.route=route; }
@@ -250,7 +285,7 @@ export class IslandGame {
     const dy=this.moving&&!this.s.settings.reduced?(direction.startsWith('south')?37:direction.startsWith('north')?-37:0):0;
     this.lookAhead.x+=(dx-this.lookAhead.x)*drift;
     this.lookAhead.y+=(dy-this.lookAhead.y)*drift;
-    const [floatX,floatY]=this.cast?fishingPoint(markerById[this.cast.target],this.cast.depth):[player.x,player.y];
+    const [floatX,floatY]=this.cast?.point??[player.x,player.y];
     // Keep the float above the tool tray even when a cast reaches the far side of the screen.
     const x=clamp(player.x-v.width*.50+this.lookAhead.x+(floatX-player.x)*.23,0,ISLAND_WIDTH*32-v.width);
     const y=clamp(player.y-v.height*.52+this.lookAhead.y+Math.max(0,(floatY-player.y)*.43),0,ISLAND_HEIGHT*32-v.height);
@@ -262,7 +297,7 @@ export class IslandGame {
     const delta=this.lastFrame?Math.min(50,time-this.lastFrame):0;
     this.lastFrame=time;
     if (this.upright || document.hidden) return;
-    if (this.cabinExit && time-this.cabinExit>=680) this.leaveCabin();
+    if (this.cabinExit && time-this.cabinExit>=1420) this.leaveCabin();
     if (!this.s.wake && !this.dialog.open) {
       const result=tick(this.s,delta);
       if (result) {
@@ -270,12 +305,8 @@ export class IslandGame {
       } else {
         this.moving=false;
         if (this.cast) {
-          if (this.s.time>=MIDNIGHT || this.s.age>this.cast.end) {
-            this.cast=null;
-            if (this.s.time<MIDNIGHT) this.notify('Try another cast.');
-          } else if (!this.cast.splash&&this.s.age>=this.cast.bite) {
-            this.cast.splash=true;this.sound.play('splash',this.s.settings);
-          }
+          if (this.s.time>=MIDNIGHT) this.cast=null;
+          else this.fishFrame(delta);
         }
         if (!this.cast) this.move(delta);
         this.updateView(false,delta);
@@ -356,16 +387,80 @@ export class IslandGame {
   }
   guidance() {
     const s=this.s;
-    if (this.cast || this.dialog.open || s.time>=BEDTIME || s.age>=4*60_000 || s.flags['first-brush']) return null;
-    if (!s.seedsGiven) return {target:'seed-basket',text:'Pick up the seed basket.',icon:'seed'};
-    if (!s.watered) {
+    if (this.cast || this.dialog.open || s.time>=BEDTIME) return null;
+    if (!s.seedsGiven && !s.sold) return {target:'seed-basket',text:'Pick up the seed basket.',icon:'seed'};
+    if (!s.watered && !s.sold) {
       const target=['wheat-bed','carrot-bed'].find(id=>phase(s,id)==='dry')??'wheat-bed';
-      return {target,text:phase(s,target)==='dry'?'Water the soil.':'Plant a seed in the garden.',icon:phase(s,target)==='dry'?'can':'seed'};
+      const dry=phase(s,target)==='dry';
+      return {target,text:dry?'Water the soil.':'Plant a seed in the garden.',icon:dry?'can':'seed'};
     }
-    if (!Object.keys(s.catches).length) return {target:'pond-fish',text:'Cast at the pond while your seeds grow.',icon:'rod'};
-    if (!s.sold && firstSaleFish(s)) return {target:'mira-shop',text:'Take your fish to Mira.',icon:'sunnyfish'};
-    if (s.coins>=8) return {target:'first-brush',text:'Clear the brambles for another bed.',icon:'shears'};
-    return null;
+    if (!s.sold) return firstSaleFish(s)?{target:'mira-shop',text:'Take your fish to Mira.',icon:firstSaleFish(s)}:
+      {target:'pond-fish',text:'Follow the pond path and cast from the bank.',icon:'rod'};
+    const status=requestStatus(s);
+    if (!status) return null;
+    const {request,gate,found,ready}=status;
+    if (ready) return {target:'mira-shop',text:'Bring your catch and supplies to Mira.',icon:request.catch};
+    if (gate) {
+      const target=gate==='fern-path'&&!s.flags['first-brush']?'first-brush':gate;
+      const missing=Math.max(0,markerById[target].cost-s.coins);
+      return {target:missing?'mira-shop':target,text:missing?'Sell fish or crops for '+missing+' more coins.':
+        'Clear the path to '+(target==='first-brush'?'the new bed':markerById[target].name)+'.',icon:missing?'bag':'shears'};
+    }
+    const crop=Object.keys(request.items).find(id=>crops[id]&&!s.bag[id]);
+    if (found && crop) {
+      const bed=crop==='wheat'?'wheat-bed':'sea-bean-bed';
+      return {target:s.beds[bed]||s.bag[crop+'Seed']?bed:'mira-shop',
+        text:'Grow '+goods[crop].name+' for Mira.',icon:crop};
+    }
+    return {target:request.spot,text:request.hint,icon:request.catch};
+  }
+  shoreAim(deep=false) {
+    const {s}=this, {x,y}=s.player;
+    const key=[x,y,s.sold,s.request,openRegion(s.flags)].join(':');
+    if (this.shoreKey!==key) { this.shoreKey=key;this.shoreSpots={}; }
+    if (!(deep in this.shoreSpots)) this.shoreSpots[deep]=findCast(s,deep);
+    return this.shoreSpots[deep];
+  }
+  startCast(aim) {
+    if (this.cast || this.dialog.open || this.upright) return;
+    if (aim && this.s.buckets[aim.target]) {
+      this.notify('Collect the catch at the fishing post first.');return;
+    }
+    const cast=castFromShore(this.s,aim);
+    if (!cast) {
+      if (this.s.energy<3) this.notify('Eat something to get your energy back.');
+      else if (aim) this.notify('Head home to sleep.');
+      return;
+    }
+    this.resetInput();
+    this.cast=cast;
+    this.effect=null;
+    this.sound.unlock(this.s.settings,this.area());
+    const {x,y,facing}=this.s.player;
+    this.s.player.facing=farmerHeading(cast.point[0]-x,cast.point[1]-y,facing);
+    this.refresh();
+  }
+  holdLine(holding) {
+    if (this.cast?.fight) this.cast.fight.holding=holding;
+  }
+  fishFrame(delta) {
+    const cast=this.cast;
+    if (cast.fight) {
+      const wasTugging=cast.fight.tugging;
+      const outcome=workLine(this.s,cast,delta);
+      if (!wasTugging && cast.fight.tugging) this.sound.play('splash',this.s.settings);
+      if (outcome) {
+        this.cast=null;
+        if (outcome==='landed') this.accept(reel(this.s,cast),markerById[cast.target]);
+        else this.notify('It got away. Give the line a little slack next time.');
+      }
+    } else if (this.s.age>cast.end) {
+      this.cast=null;this.notify('The fish swam off. Try another cast.');
+    } else if (!cast.splash && this.s.age>=cast.bite) {
+      cast.splash=true;this.sound.play('splash',this.s.settings);
+    } else if (!cast.nudge && this.s.age>=cast.bite-620) {
+      cast.nudge=true;this.sound.play('collect',this.s.settings);
+    }
   }
   refresh() {
     const {s,focus}=this;
@@ -390,12 +485,17 @@ export class IslandGame {
       this.hintText=this.guide.text;
       this.hint.replaceChildren(icon(this.guide.icon),document.createTextNode(this.guide.text));
     }
-    const label=s.time>=MIDNIGHT?'Return to bed':this.cast?s.age<this.cast.bite?'Watch the bobber':'Reel!':
-      focus?this.label(focus):s.time>=BEDTIME||!s.energy?'Return to bed':'Explore';
+    const fight=this.cast?.fight;
+    const paused=this.cast && s.age<this.cast.bite;
+    const shore=!this.moving&&!this.cast&&!this.dialog.open&&s.time<MIDNIGHT&&(!focus||focus.type==='fish')&&this.shoreAim();
+    this.fishingAim=shore&&!this.s.buckets[shore.target]?shore:null;
+    const label=s.time>=MIDNIGHT?'Return to bed':fight?(fight.tugging?'Release to rest':'Hold to reel'):
+      this.cast?(paused?'Watch the bobber':'Hook fish'):
+      focus?this.label(focus):shore?'Cast':s.time>=BEDTIME||!s.energy?'Return to bed':'Explore';
     const active=this.cast?'rod':focus?.type==='clear'?'shears':focus?.type==='fish'?'rod':
       focus?.type==='plot'?phase(s,focus.id)==='dry'?'can':'seed':this.activeTool;
-    const picture=label==='Explore'||label==='Growing'?null:
-      this.cast?'rod':focus?.type==='seeds'?'island-seed-basket':focus?.type==='shop'?(firstSaleFish(s)||'bag'):
+    const picture=label==='Cast'?'rod':label==='Explore'||label==='Growing'?null:
+      this.cast?'rod':focus?.type==='seeds'?'island-cel-seed-basket':focus?.type==='shop'?(firstSaleFish(s)||'bag'):
       focus?.type==='basket'?'island-tide-basket':focus?.type==='boat'?'island-cove-boat':
       focus?.type==='berry'?'berry':focus?.type==='plot'||focus?.type==='clear'||focus?.type==='fish'?active:null;
     const actionKey=label+':'+picture;
@@ -404,48 +504,55 @@ export class IslandGame {
       this.action.replaceChildren(...(picture?[icon(picture)]:[]),document.createTextNode(label));
     }
     this.action.disabled=label==='Explore'||label==='Growing'||label==='Basket soaking'||this.dialog.open;
-    this.deepCast.hidden=!(s.sold && s.time<MIDNIGHT && !this.cast && !this.dialog.open &&
-      focus?.deep && !s.buckets[focus.id]);
+    this.deepCast.hidden=!(s.sold && shore && !this.dialog.open && !s.buckets[shore.target] && this.shoreAim(true));
+    this.fightStatus.hidden=!fight;
+    this.action.classList.toggle('line-tugging',!!fight?.tugging);
+    if (fight) {
+      this.fightFill.style.width=(fight.progress*100)+'%';
+      this.fightStatus.dataset.strain=fight.tension>.68?'high':'low';
+      this.fightStatus.setAttribute('aria-valuenow',Math.floor(fight.progress*100));
+    }
     this.tray.querySelectorAll('button').forEach(b=>{
       const pressed=String(b.dataset.tool===active);
       if (b.getAttribute('aria-pressed')!==pressed) b.setAttribute('aria-pressed',pressed);
     });
   }
-  act(target=this.focus,depth='shallow') {
+  act(target=this.focus) {
     if (this.s.wake || this.upright || this.dialog.open) return;
     this.sound.unlock(this.s.settings,this.area());
     this.route=[];
-    if (this.s.time>=MIDNIGHT || !target && (this.s.time>=BEDTIME || !this.s.energy)) {
+    if (this.s.time>=MIDNIGHT || !target && !this.cast && !this.shoreAim() && (this.s.time>=BEDTIME || !this.s.energy)) {
       this.cast=null;this.resetInput();this.accept(sleep(this.s));return;
     }
     if (this.cast) {
-      const cast=this.cast, result=reel(this.s,cast);
-      if (result.ok || this.s.age>=cast.bite) this.cast=null;
-      this.accept(result,markerById[cast.target]);
+      const cast=this.cast;
+      if (cast.fight) {
+        if (this.s.settings.assist) { cast.fight.progress=1;this.fishFrame(0); }
+        else cast.fight.holding=!cast.fight.holding;
+      } else if (hookFish(this.s,cast)) {
+        this.sound.play('collect',this.s.settings);
+        if (this.s.settings.assist) { cast.fight.progress=1;this.fishFrame(0); }
+      }
       return;
     }
-    if (!target || !activityVisible(this.s,target) || !canInteract(this.s.player,target,this.s.flags)) return;
+    if (!target) return this.startCast(this.shoreAim());
+    if (!activityVisible(this.s,target) || !canInteract(this.s.player,target,this.s.flags)) return;
     if (target.type==='shop') {
       const fish=firstSaleFish(this.s);
       if (fish) {
         const result=trade(this.s,'sell',fish);
-        if (result.ok) result.message+=' · Try a deeper cast next!';
-        return this.accept(result,target);
+        this.accept(result,target);
+        if (result.ok) this.show('shop');
+        return;
       }
       return this.show('shop');
     }
     if (target.type==='clear') return this.show('clear',target);
     if (target.type==='fish'&&this.s.buckets[target.id]) return this.show('catch',target);
     if (target.type==='fish') {
-      this.cast=castAt(this.s,target.id,depth);
-      this.resetInput();
-      if (this.cast) {
-        const [x,y]=fishingPoint(target,depth);
-        this.s.player.facing=farmerHeading(x-this.s.player.x,y-this.s.player.y,this.s.player.facing);
-        this.effect=null;
-      }
-      if (!this.cast) this.notify('Eat something to get your energy back.');
-      return;
+      const aim=this.shoreAim();
+      if (!aim) return this.notify('Step closer to the water to cast.');
+      return this.startCast(aim);
     }
     if (target.type==='plot'&&phase(this.s,target.id)==='empty'&&!this.s.bag[this.preferredCrop(target)+'Seed']) return this.show('bag');
     this.accept(interact(this.s,target.id,target.type==='plot'?this.preferredCrop(target):undefined),target);
@@ -496,8 +603,9 @@ export class IslandGame {
   selectTool(tool) {
     this.activeTool=tool;
     if (tool==='seed') this.show('bag');
-    else if (tool==='rod'&&(this.cast||this.focus?.type==='fish') ||
-      tool==='can'&&this.focus?.type==='plot'&&phase(this.s,this.focus.id)==='dry' ||
+    else if (tool==='rod') {
+      if (!this.cast) this.startCast(this.shoreAim());
+    } else if (tool==='can'&&this.focus?.type==='plot'&&phase(this.s,this.focus.id)==='dry' ||
       tool==='shears'&&this.focus?.type==='clear') this.act();
     this.refresh();
   }
@@ -589,6 +697,26 @@ export class IslandGame {
       if (n>1) actions.append(button('Sell all',()=>tradeAction('sell',id,n)));
     }));
     this.body.append(status);
+    const delivery=requestStatus(s);
+    if (delivery) {
+      const {request,found,ready}=delivery;
+      const card=el('section',{class:'island-request'});
+      card.append(el('h3',{},request.name),el('p',{},request.note),
+        el('p',{class:'island-request-reward'},'Reward · '+request.reward));
+      const items=el('div',{class:'island-shop-row'});
+      for (const [id,n] of Object.entries(request.items)) {
+        const chip=el('span',{class:'island-request-item'},Math.min(n,s.bag[id]??0)+'/'+n+' '+goods[id].name);
+        chip.prepend(icon(id));items.append(chip);
+      }
+      card.append(items);
+      if (!found) card.append(el('p',{class:'island-request-clue'},request.hint));
+      if (ready) card.append(button('Give to Mira',()=>{
+        const result=completeRequest(s);
+        if (result.ok) this.renderMenu();
+        this.accept(result);
+      },'primary'));
+      this.body.append(card);
+    } else if (s.request===requests.length) this.body.append(el('p',{},'Mira’s requests are complete.'));
     if (open.length) this.body.append(el('h3',{},'Sell'),sell,actions);
     const goodsToBuy=['bread',...Object.keys(crops).filter(id=>cropRegion[id]<=openRegion(s.flags)).map(id=>id+'Seed')];
     for (const id of goodsToBuy) {
@@ -627,7 +755,7 @@ export class IslandGame {
     const soundtrack=el('label',{class:'field'},'Soundtrack');
     soundtrack.append(soundscape);
     this.body.append(soundtrack);
-    for (const [id,title] of [['music','Music'],['effects','Sound effects'],['assist','Easier fishing'],['reduced','Reduced motion']]) {
+    for (const [id,title] of [['music','Music'],['effects','Sound effects'],['assist','Skip the reel challenge'],['reduced','Reduced motion']]) {
       const label=el('label',{class:'field'},title);
       const range=id==='music'||id==='effects';
       const input=el('input',range?{type:'range',min:'0',max:'1',step:'.05',value:this.s.settings[id]}:{type:'checkbox'});

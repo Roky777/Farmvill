@@ -110,3 +110,12 @@ Reference colors come from the [Orion Blue review](https://youtu.be/X3MzvQUm61Y)
 | Lilac and peach flower box, woven tide basket and gold chime with a lilac ribbon | `island-cove-flowerbox.png`, `island-tide-basket.png`, `island-cove-chime.png` |
 | Bright green shade tree, jade vine canopy, lilac blossom tree, tropical leaves, flowering grass and short fern | `island-cel-*.png` |
 | Shallow, deep and tidal catches with distinct silhouettes, warm fins, aqua, and periwinkle markings | `island-catch-*.png` |
+
+## Cutaway cabin and cel-cartoon island
+
+The original cutaway cabin looks down across the floor and opens toward the camera. Its bottom stairs anchor the exit animation. The new willow, palm, wildflowers, shoreline reeds and rocks, dock, fences, shopkeeper, crops, and tool cutouts use the same flat color and rounded outlines as the island trees.
+
+| Prompt set | Runtime export |
+| --- | --- |
+| Steep overhead cutaway of a coastal bedroom with coral bedding, a lilac wave rug, and steps on the open front edge | `island-room-cutaway.png` |
+| Saturated flat-color wetland plants, wooden landmarks, shopkeeper, supplies, crops and toolbar icons | `island-cel-*.png` |

@@ -1,5 +1,7 @@
-import {TILE} from './content.js?v=3607bafc70b5';
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=3607bafc70b5';
+import {aimCast} from './island-angling.js?v=8a82cbeef176';
+import {requestStatus,requests} from './island-requests.js?v=8a82cbeef176';
+import {TILE} from './content.js?v=8a82cbeef176';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=8a82cbeef176';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -9,7 +11,7 @@ export const crops={
   carrot:{name:'Carrot',cost:3,price:3,ms:45_000,first:28_000},
   strawberry:{name:'Strawberry',cost:5,price:5,ms:65_000},
   pumpkin:{name:'Pumpkin',cost:8,price:8,ms:90_000},
-  seaBean:{name:'Sea bean',cost:6,price:6,ms:70_000,art:'island-sea-bean',seedArt:'island-sea-bean-seed'},
+  seaBean:{name:'Sea bean',cost:6,price:6,ms:70_000,art:'island-cel-sea-bean'},
 };
 export const goods={
   sunnyfish:{name:'Sunnyfish',price:8,art:'island-catch-sunnyfish'},
@@ -20,12 +22,12 @@ export const goods={
   stripefin:{name:'Stripefin',price:12,art:'island-catch-stripefin'},
   tidefish:{name:'Tidepool fish',price:11,art:'island-catch-tidefish'},
   shorecrab:{name:'Shore crab',price:13,art:'island-catch-shorecrab'},
-  berry:{name:'Wild berry',price:3,energy:20},
-  bread:{name:'Bread',price:4,cost:5,energy:35},
+  berry:{name:'Wild berry',price:3,art:'island-cel-berry',energy:20},
+  bread:{name:'Bread',price:4,art:'island-cel-bread',cost:5,energy:35},
 };
 for (const [id,crop] of Object.entries(crops)) {
-  goods[id]={name:crop.name,price:crop.price,art:crop.art};
-  goods[id+'Seed']={name:crop.name+' seeds',cost:crop.cost,art:crop.seedArt??id+'Seed'};
+  goods[id]={name:crop.name,price:crop.price,art:crop.art??'island-cel-'+id};
+  goods[id+'Seed']={name:crop.name+' seeds',cost:crop.cost,art:'island-cel-seed'};
 }
 export const firstSaleFish=s=>!s.sold && Object.keys(s.bag).find(id=>
   ['sunnyfish','sandfish','minnow','goldfish','pebblefish','stripefin','tidefish','shorecrab'].includes(id));
@@ -47,7 +49,7 @@ export const cropRegion={wheat:0,carrot:0,strawberry:1,pumpkin:2,seaBean:3};
 export const tools=['seed','can','rod','shears'];
 export function newIsland() {
   return {version:1,mapRevision:MAP_REVISION,wake:true,player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
-    bag:{},seedsGiven:false,beds:{},grown:{},flags:{},catches:{},buckets:{},berries:{},deepCatches:{},decor:{},basket:null,boat:false,
+    bag:{},seedsGiven:false,beds:{},grown:{},flags:{},catches:{},buckets:{},berries:{},deepCatches:{},decor:{},basket:null,boat:false,request:0,fieldCatches:{},
     sold:false,watered:false,harvested:false,breadDay:0,seed:'wheat',tools:[...tools],
     settings:{music:.26,effects:.48,reduced:false,assist:false,soundscape:'island'}};
 }
@@ -69,6 +71,9 @@ export function readIsland(storage) {
           (bed.ready===null || nonnegative(bed.start)&&nonnegative(bed.ready)&&bed.ready>bed.start)) ||
         !record(s.grown,(id,v)=>Object.hasOwn(crops,id)&&v===true) ||
         !record(s.catches,(id,n)=>markerById[id]?.type==='fish'&&integer(n)) ||
+        (s.request!==undefined && (!integer(s.request)||s.request>requests.length)) ||
+        !record(s.fieldCatches??{},(id,items)=>markerById[id]?.type==='fish'&&record(items,(fish,v)=>v===true&&
+          (markerById[id].catches.includes(fish)||markerById[id].deep.catches.includes(fish)))) ||
         !record(s.buckets,(id,item)=>markerById[id]?.catches?.includes(item)||markerById[id]?.deep?.catches.includes(item)) ||
         !record(s.deepCatches??{},(id,n)=>!!markerById[id]?.deep&&integer(n)) ||
         !record(s.decor??{},(id,v)=>Object.hasOwn(cabinRewards,id)&&v===true) ||
@@ -80,7 +85,7 @@ export function readIsland(storage) {
         !s.settings || !['music','effects'].every(id=>nonnegative(s.settings[id])&&s.settings[id]<=1) ||
         !['reduced','assist'].every(id=>typeof s.settings[id]==='boolean')) return newIsland();
     if (!Object.hasOwn(soundscapes,s.settings.soundscape)) s.settings.soundscape='island';
-    s.deepCatches??={};s.decor??={};s.basket??=null;s.boat??=false;
+    s.deepCatches??={};s.decor??={};s.basket??=null;s.boat??=false;s.request??=0;s.fieldCatches??={};
     if (typeof s.seedsGiven!=='boolean') s.seedsGiven=true;
     if (s.mapRevision!==MAP_REVISION || !walkable(s.player.x,s.player.y,s.flags) ||
         !facings.includes(s.player.facing)) s.player={...start,facing:'south'};
@@ -134,22 +139,39 @@ export function castAt(s,id,depth='shallow') {
   const bite=s.age+wait+(depth==='deep'?900:0);
   return {target:id,depth,started:s.age,bite,end:first||s.settings.assist?Infinity:bite+5000};
 }
+export function castFromShore(s,aim) {
+  if (!aim || s.wake || s.time>=MIDNIGHT || s.energy<3) return null;
+  const [x,y]=aim.point;
+  const spot=aimCast(s,{x,y});
+  if (!spot || s.buckets[spot.target]) return null;
+  const m=markerById[spot.target];
+  const deep=spot.depth==='deep';
+  const counts=(deep?s.deepCatches:s.catches)[m.id]??0;
+  const school=deep?m.deep.catches:m.catches;
+  const lure=s.request>=2 && deep && m.id==='river-fish';
+  const item=lure?'stripefin':school[counts%school.length];
+  const bite=s.age+2350+(counts*703%925)+(deep?670:0)-(lure?630:0);
+  return {...spot,item,started:s.age,bite,end:!s.sold||s.settings.assist?Infinity:bite+6500};
+}
 export function reel(s,cast) {
   if (!cast || s.wake || s.time>=MIDNIGHT) return no('It’s time to go home.');
   if (s.age<cast.bite) return no('Wait for the splash.');
-  if (s.age>cast.end) return no('Cast again when you’re ready.');
+  if (cast.point ? !(cast.fight?.progress>=1) : s.age>cast.end) return no('Cast again when you’re ready.');
   const m=markerById[cast.target];
-  if (m?.type!=='fish' || !canInteract(s.player,m,s.flags) || s.buckets[m.id]) return no('Walk closer to the water.');
+  const inReach=cast.point?aimCast(s,{x:cast.point[0],y:cast.point[1]})?.target===cast.target:
+    m&&canInteract(s.player,m,s.flags);
+  if (m?.type!=='fish' || !inReach || s.buckets[m.id]) return no('Walk closer to the water.');
   const deep=cast.depth==='deep';
   if (deep && (!s.sold || !m.deep)) return no('Sell a catch to learn about deeper water.');
   if (!spendEnergy(s,3)) return tired();
   const school=deep?m.deep.catches:m.catches;
   const counts=deep?s.deepCatches:s.catches;
-  const index=counts[m.id]??0, item=school[index%school.length];
+  const index=counts[m.id]??0, item=cast.item??school[index%school.length];
   counts[m.id]=index+1;
+  (s.fieldCatches[m.id]??={})[item]=true;
   if (space(s,item)) {
     change(s,item,1);
-    return {...ok('Caught a '+goods[item].name.toLowerCase()+'!','reel'),item,origin:fishingPoint(m,cast.depth)};
+    return {...ok('Caught a '+goods[item].name.toLowerCase()+'!','reel'),item,origin:cast.point??fishingPoint(m,cast.depth)};
   }
   s.buckets[m.id]=item;
   return ok('Your catch is safe in the bucket.','reel');
@@ -249,6 +271,15 @@ export function releaseCatch(s,id) {
       !canInteract(s.player,m,s.flags)) return no('There is no catch to release here.');
   delete s.buckets[id];
   return ok('Back in the water.','splash');
+}
+export function completeRequest(s) {
+  if (s.wake || s.time>=MIDNIGHT || !canInteract(s.player,markerById['mira-shop'],s.flags)) return no('Visit Mira’s shop.');
+  const status=requestStatus(s);
+  if (!status?.ready) return no('Mira is still waiting for those items.');
+  for (const [id,n] of Object.entries(status.request.items)) change(s,id,-n);
+  s.coins+=status.request.coins;
+  s.request++;
+  return ok('Mira gave you '+status.request.reward.toLowerCase()+'!','quest');
 }
 export function trade(s,type,id,quantity=1) {
   if (s.wake || s.time>=MIDNIGHT || !canInteract(s.player,markerById['mira-shop'],s.flags)) return no('Visit Mira’s shop.');

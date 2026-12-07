@@ -62,7 +62,8 @@ export function farmerFrame({facing,moving,distance,age,time,cast,effect,reduced
     const elapsed=age-cast.started;
     if (elapsed<castRelease) return pose('island-farmer-fishing',0);
     if (elapsed<castRelease+190) return pose('island-farmer-fishing',1);
-    return pose('island-farmer-fishing',2,1+Math.sin(time/450)*.012);
+    const pulling=cast.fight?.holding&&Math.floor(elapsed/155)%2===1;
+    return pose('island-farmer-fishing',pulling?3:2,1+Math.sin(time/450)*.012);
   }
   const action=effect?.interrupted?null:actionSpec(effect);
   if (action&&effect.effect==='harvest'&&effect.crop==='wheat'&&effect.until>age) {
