@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=798b5319893e';
+import {center, TILE} from './content.js?v=603c7d60c11e';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -118,10 +118,13 @@ export const markers = [
   marker('pumpkin-bed','plot',[463,153],'Pumpkin bed',{crop:'pumpkin'}),
   marker('shell-path','clear',[482,189],'Shell Beach',{cost:76}),
   marker('shell-fish','fish',[475,332],'Tide pools',{float:[476,324],catches:['tidefish','shorecrab'],deep:{float:[471,317],catches:['shorecrab','stripefin']}}),
+  marker('nori','workshop',[469,336],'Nori’s dock',{requires:'shell-path'}),
   marker('shell-chime','discover',[482,340],'Shell chime',{message:'The shells chime in the sea breeze.'}),
   marker('sea-bean-bed','plot',[445,289],'Sea bean bed',{crop:'seaBean'}),
 ];
 export const markerById=Object.fromEntries(markers.map(m=>[m.id,m]));
+markerById['offshore-fish']=marker('offshore-fish','fish',[129,387],'Moonwater',
+  {float:[131,387],catches:['moonfin','tidefish'],deep:{float:[134,387],catches:['moonfin','lanternray']}});
 export const start=center(markerById.cabin.tile);
 
 export function contains(x,y,poly) {

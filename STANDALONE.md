@@ -15,6 +15,12 @@ Sell your first fish to Mira to open deeper casts and her first request. Each re
 
 Progress saves to this browser. The previous five-chapter campaign and its separate save are available with `?campaign`.
 
+## Fishing expeditions
+
+After Mira’s first request, make bait at her workbench. Open **Tackle** near the water to choose bait or start a drift line, with optional automatic selling. When fishing manually, **Nudge lure** (F) moves the bait. Open **Fish album** from the Bag to see habitats, favorite bait, and your biggest catches.
+
+On Shell Beach, visit Nori for rod and line upgrades. Fit a sea rig to your beach boat and choose **Sail to Moonwater** from the Shell Beach dock. Use the usual movement controls to steer. Bring Moonwater fish to Nori to finish the mural and earn a boat pennant.
+
 ## Tractor
 
 The teal tractor starts beside the cabin. Walk up to it and choose **Hop on**. Drive with the same controls you use to walk, then choose **Hop off** to park and use your tools. The tractor follows the island’s open land paths, and its parking spot is saved.

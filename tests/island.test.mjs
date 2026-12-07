@@ -14,6 +14,8 @@ import {cabinFixtures,cabinStart,cabinWalkable} from '../src/willow/island-cabin
 import {enterCabin,restInCabin,moveChestStack} from '../src/willow/island-state.js';
 import {tractorHome,tractorArt,tractorWalkable,tractorPose} from '../src/willow/island-tractor.js';
 import {toggleTractor} from '../src/willow/island-state.js';
+import {offshore,boatWalkable} from '../src/willow/island-expedition.js';
+import {makeBait,dockUpgrade,sailExpedition,turnInExpedition} from '../src/willow/island-state.js';
 import {walkTo} from '../src/willow/island-walk.js';
 
 const island=()=>({...newIsland(),wake:false});
@@ -536,4 +538,69 @@ test('the tractor stays on land and uses the open river crossing',()=>{
   for (const facing of ['north','south','east','west','northeast','northwest','southeast','southwest']) {
     assert.ok(tractorArt.includes(tractorPose({facing}).id));
   }
+});
+
+
+test('workbench bait attracts a preferred fish and is consumed only after landing',()=>{
+  const s=island();
+  s.sold=true;s.request=1;
+  s.bag.berry=1;
+  at(s,'mira-shop');
+  assert.ok(makeBait(s,'berryBait').ok);
+  assert.equal(s.bag.berryBait,3);
+  at(s,'pond-fish');
+  const cast=castFromShore(s,findCast(s));
+  assert.equal(cast.item,'goldfish');
+  assert.equal(reel(s,cast).ok,false);
+  assert.equal(s.bag.berryBait,3);
+  tick(s,cast.bite-s.age);
+  hookFish(s,cast);
+  cast.fight.progress=1;
+  assert.equal(reel(s,cast).item,'goldfish');
+  assert.equal(s.bag.berryBait,2);
+  assert.ok(s.records.goldfish>=9);
+  assert.equal(reel(s,cast).ok,false);
+  assert.equal(s.bag.berryBait,2);
+  const sale=castFromShore(s,findCast(s));
+  tick(s,sale.bite-s.age);hookFish(s,sale);sale.fight.progress=1;
+  assert.ok(reel(s,sale,{sell:true}).ok);
+  assert.equal(s.bag.goldfish,1);
+  assert.equal(s.coins>=9,true);
+  assert.equal(s.bag.berryBait,1);
+});
+
+test('Nori outfits the boat for Moonwater and both expedition requests persist',()=>{
+  const s=island();
+  s.sold=true;s.request=4;s.coins=60;s.boat=true;
+  s.flags={'first-brush':true,'fern-path':true,'river-path':true,'shell-path':true};
+  at(s,'nori');
+  assert.ok(dockUpgrade(s,'rig').ok);
+  at(s,'shell-boat');
+  assert.ok(sailExpedition(s).travel);
+  assert.ok(boatWalkable(offshore.x+95,offshore.y));
+  s.player.x+=95;
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(loaded.afloat,true);
+  assert.equal(loaded.player.x,s.player.x);
+  const land=deep=>{
+    const cast=castFromShore(loaded,findCast(loaded,deep));
+    tick(loaded,cast.bite-loaded.age);hookFish(loaded,cast);cast.fight.progress=1;
+    return reel(loaded,cast).item;
+  };
+  assert.equal(land(false),'moonfin');
+  assert.ok(sailExpedition(loaded).travel);
+  at(loaded,'nori');
+  assert.ok(turnInExpedition(loaded).ok);
+  assert.equal(loaded.expedition,1);
+  loaded.bag.seaBean=1;
+  assert.ok(makeBait(loaded,'glowBait').ok);
+  at(loaded,'shell-boat');
+  assert.ok(sailExpedition(loaded).travel);
+  assert.equal(land(true),'lanternray');
+  assert.equal(loaded.bag.glowBait,2);
+  assert.ok(sailExpedition(loaded).travel);
+  at(loaded,'nori');
+  assert.ok(turnInExpedition(loaded).ok);
+  assert.equal(loaded.gear.pennant,true);
+  assert.equal(loaded.expedition,2);
 });

@@ -1,15 +1,16 @@
-import {Renderer} from './render.js?v=798b5319893e';
-import {noise} from './scenery.js?v=798b5319893e';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=798b5319893e';
-import {TILE} from './content.js?v=798b5319893e';
-import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=798b5319893e';
-import {IslandTerrain, paint, oval} from './island-terrain.js?v=798b5319893e';
-import {breeze,brushBend} from './island-breeze.js?v=798b5319893e';
-import {fishOffset} from './island-angling.js?v=798b5319893e';
-import {tractorArt,tractorPose} from './island-tractor.js?v=798b5319893e';
-import {cabinView,closeFixture,inCabin} from './island-cabin.js?v=798b5319893e';
-import {IslandWater,waterBody} from './island-water.js?v=798b5319893e';
-import {goods,phase,HOUR,activityVisible} from './island-state.js?v=798b5319893e';
+import {Renderer} from './render.js?v=603c7d60c11e';
+import {noise} from './scenery.js?v=603c7d60c11e';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=603c7d60c11e';
+import {TILE} from './content.js?v=603c7d60c11e';
+import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=603c7d60c11e';
+import {IslandTerrain, paint, oval} from './island-terrain.js?v=603c7d60c11e';
+import {breeze,brushBend} from './island-breeze.js?v=603c7d60c11e';
+import {fishOffset} from './island-angling.js?v=603c7d60c11e';
+import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=603c7d60c11e';
+import {tractorArt,tractorPose} from './island-tractor.js?v=603c7d60c11e';
+import {cabinView,closeFixture,inCabin} from './island-cabin.js?v=603c7d60c11e';
+import {IslandWater,waterBody} from './island-water.js?v=603c7d60c11e';
+import {goods,phase,HOUR,activityVisible} from './island-state.js?v=603c7d60c11e';
 
 const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
   island-farmer-field island-farmer-water island-farmer-fishing island-farmer-shears island-farmer-wheat
@@ -20,7 +21,7 @@ const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-wa
   island-cel-sign island-cel-fence island-cel-bridge island-cel-seed-basket island-cel-driftwood
   island-cel-bramble island-cel-mira island-cel-flowers island-cel-berry-bush island-cel-produce
   island-cel-can island-cel-rod island-cel-shears island-cel-bag island-cel-sprout`;
-export const islandArt=[...new Set([...sceneArt.split(/\s+/),...tractorArt,...Object.values(goods).map(item=>item.art)])];
+export const islandArt=[...new Set([...sceneArt.split(/\s+/),...tractorArt,...expeditionArt,...Object.values(goods).map(item=>item.art)])];
 const carryArt={
   seed:[33,.40,.45],can:[49,.44,.13,true],rod:[55,.15,.84],shears:[45,.32,.74],
 };
@@ -57,6 +58,7 @@ export class IslandRenderer extends Renderer {
       c.drawImage(tile.image,x,y,right-x,bottom-y);
     }
     this.water.draw(c,view,t,tiles,(...args)=>this.sprite(...args),cast?.target,s.sold);
+    if (s.afloat) this.drawMoonwater(view,t);
     if (app.fishingAim && !cast && !app.dialog.open) {
       const [x,y]=app.fishingAim.point, pulse=t?(t%1250)/1250:.5;
       c.save();c.globalAlpha=.7-pulse*.28;c.strokeStyle='#e1fff0';c.lineWidth=2;
@@ -150,6 +152,11 @@ export class IslandRenderer extends Renderer {
           this.sprite('island-cel-seed-basket',x,y+8,45);
         }});
       } else if (m.type==='shop') queue.push({y,draw:()=>this.sprite('island-cel-mira',x,y+4,37,49)});
+      else if (m.type==='workshop') queue.push({y,draw:()=>{
+        this.sprite('island-expedition-bench',x-32,y+5,91,77);
+        this.sprite('island-expedition-nori',x+7,y+7,41,51);
+        this.label('Nori’s dock',x-23,y-75,{size:14,background:'#27576a'});
+      }});
       else if (m.type==='berry') queue.push({y,draw:()=>{
         this.sprite('island-cel-berry-bush',x,y+9,43);
         if ((s.berries[m.id]??0)<=s.age) this.sprite(goods.berry.art,x+5,y-4,16);
@@ -167,6 +174,7 @@ export class IslandRenderer extends Renderer {
       else if (m.type==='boat') queue.push({y,draw:()=>{
         const drift=t?Math.sin(t/850)*2.2:0;
         this.sprite('island-cove-boat',x-26,y+29+drift,86);
+        if (s.gear.pennant) this.sprite('island-expedition-pennant',x-48,y+2+drift,19,27);
       }});
       else if (m.type==='clear') queue.push({y,draw:()=>{
         this.sprite('island-cel-bramble',x,y+7,53);
@@ -187,7 +195,18 @@ export class IslandRenderer extends Renderer {
     }
     queue.push({y,draw:()=>{
       if (parked.riding) this.drawTractor(s.player,true,t&&app.moving?t:0);
-      else {
+      else if (s.afloat) {
+        const bob=t?Math.sin(t/660)*2:0;
+        if (app.moving) {
+          const wake=c.createRadialGradient(x-26,y+23,2,x-26,y+23,64);
+          wake.addColorStop(0,'#cdf6eb83');wake.addColorStop(1,'#e3fff000');
+          oval(c,x-26,y+23,64,15,wake);
+        }
+        this.sprite('island-cove-boat',x,y+27+bob,135,89);
+        if (!cast && !app.moving) this.label(s.boatName,x,y-67,{size:14,background:'#236380'});
+        this.drawFarmer(x-13,y-4+bob,pose,.48);
+        if (s.gear.pennant) this.sprite('island-expedition-pennant',x-48,y-5+bob,20,33);
+      } else {
         this.shadow(x,y,36);
         this.drawFarmer(x,y,pose);
       }
@@ -242,6 +261,72 @@ export class IslandRenderer extends Renderer {
     c.restore();
     if (app.guide && !app.dialog.open && !cast) this.drawGuide(app.guide,s,view,t);
     this.lighting(s,view,t);
+    if (cast) this.drawUnderwater(cast,s,view,t);
+  }
+  drawMoonwater(view,time) {
+    const {ctx:c}=this, visible=visibleWorld(view);
+    const shoals=[[-285,-95,179],[-140,224,141],[188,-164,166],[216,158,112],[-468,191,100]];
+    for (const [dx,dy,width] of shoals) {
+      const x=offshore.x+dx,y=offshore.y+dy;
+      if (!visible(x,y,width)) continue;
+      const tint=c.createRadialGradient(x,y,5,x,y,width);
+      tint.addColorStop(0,dx>0?'#c1add94d':'#62d4d65c');
+      tint.addColorStop(1,'#a0e8e200');
+      oval(c,x,y,width,width*.60,tint,-.24);
+      for (let i=0;i<7;i++) {
+        const bx=x+(noise(dx,i)-.5)*width*1.35, by=y+(noise(i,dy)-.5)*width*.61;
+        const sway=time?Math.sin(time/1260+i)*4:0;
+        oval(c,bx+sway,by,5+i%3*4,2.3,'#1d588b43',.2);
+        if (i%2===0) oval(c,bx+sway+3,by-4,1.5,1.25,'#d3fee772');
+      }
+      if (time) for (let i=0;i<2;i++) {
+        const phase=(time/4300+i*.45+noise(dx,dy))%1;
+        const px=x+(phase-.5)*width*.83, py=y-8+i*17;
+        c.strokeStyle='rgba(215,255,234,'+(Math.sin(phase*Math.PI)*.48)+')';
+        c.lineWidth=1.4;
+        c.beginPath();c.ellipse(px,py,5+phase*25,2.3+phase*4,0,0,Math.PI*2);c.stroke();
+      }
+    }
+  }
+  drawUnderwater(cast,s,view,time) {
+    const c=this.ctx, x=17,y=154,w=Math.min(306,view.width*.31),h=154;
+    const deep=cast.depth==='deep', hooked=!!cast.fight;
+    const tint=c.createLinearGradient(x,y,x,y+h);
+    tint.addColorStop(0,deep?'#368cba':'#65cbbb');
+    tint.addColorStop(.31,deep?'#23628e':'#2f92ac');
+    tint.addColorStop(1,deep?'#152943':'#17475b');
+    c.save();
+    c.beginPath();c.roundRect(x,y,w,h,14);c.clip();
+    c.fillStyle=tint;c.fillRect(x,y,w,h);
+    const phase=time?time/430:0;
+    for (let i=0;i<3;i++) {
+      c.strokeStyle='rgba(209,255,238,'+(.13-i*.035)+')';c.lineWidth=2;
+      c.beginPath();c.moveTo(x,y+11+i*6);
+      c.quadraticCurveTo(x+w*.54,y+9+i*6+Math.sin(phase+i)*4,x+w,y+12+i*6);
+      c.stroke();
+    }
+    for (let i=0;i<6;i++) {
+      const px=x+12+i*(w-24)/5, rise=time?(time/31+i*19)%114:i*17;
+      oval(c,px+Math.sin(phase*.3+i)*4,y+h-rise,1+i%2,1+i%2,'#c0f5e85c');
+    }
+    this.sprite('island-cel-reeds',x+18,y+h+7,38,46,.40);
+    this.sprite('island-cel-rocks',x+w-20,y+h+10,49,34,.50);
+    const wobble=time&&cast.lastNudge?Math.max(0,1-(s.age-cast.lastNudge)/520)*Math.sin(phase*8)*20:0;
+    const sink=Math.max(0,Math.min(1,(s.age-cast.started-370)/850));
+    const lureX=x+w*.52+wobble, lureY=y+34+sink*(deep?84:59)-(cast.fight?.progress??0)*33;
+    c.strokeStyle='#e4ffeda8';c.lineWidth=1.3;c.beginPath();c.moveTo(x+w*.51,y);
+    c.quadraticCurveTo(x+w*.48,lureY*.60+y*.4,lureX,lureY);c.stroke();
+    oval(c,lureX,lureY,4.3,4.3,baitRecipes[cast.bait]?.color??'#ffd17e');
+    const progress=Math.max(0,Math.min(1,(cast.bite-s.age)/1650));
+    if (s.age>=cast.bite-1770) {
+      const fishX=lureX+(w*.46-13)*progress+Math.sin(phase*2)*5;
+      const fishY=lureY+9+progress*12;
+      this.sprite(goods[cast.item].art,fishX,fishY,45,32,hooked?1:.89);
+    }
+    c.restore();
+    c.strokeStyle='#b7f2dedc';c.lineWidth=2;
+    c.beginPath();c.roundRect(x,y,w,h,14);c.stroke();
+    this.label(deep?'Deep water':'Near the surface',x+w/2,y+h-12,{size:13,background:'#1e4663'});
   }
   drawTractor(point,riding,time=0) {
     const {x,y,facing}=point,c=this.ctx;
@@ -529,7 +614,9 @@ export class IslandRenderer extends Renderer {
     const c=this.ctx, [endX,endY]=cast.point;
     const elapsed=s.age-cast.started;
     if (t&&elapsed<castRelease) return;
-    const [startX,startY]=farmerPoint(s.player,pose,toolTip(pose));
+    const {x:playerX,y:playerY}=s.player;
+    const point=s.afloat?{x:playerX-13,y:playerY-4+(t?Math.sin(t/660)*2:0)}:s.player;
+    const [startX,startY]=farmerPoint(point,pose,toolTip(pose),s.afloat?.48:farmerScale);
     const flight=t?Math.min(1,(elapsed-castRelease)/280):1;
     const x=startX+(endX-startX)*flight;
     const y=startY+(endY-startY)*flight-Math.sin(Math.PI*flight)*43;

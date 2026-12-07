@@ -41,3 +41,9 @@ These frame counts are expressed at the study cadence of 30 FPS. Each effect is 
 | Close camera easing | The 110 ms follow time constant gives about ten frames to reach 95% of a large change. The cast widens progressively beyond 155 world units. It also biases toward high or low floats to keep both the player and the bobber in frame. |
 | Surface and ambient motion | Surf uses a 5.4-second phase (162 frames). Slow fish-shadow loops use roughly 6.3–8.6 seconds (189–259 frames). Canopy light and haze use slower continuous motion. |
 | Cabin and light | Room doors use a short 320 ms visual transition (about ten frames). The room uses the same clock as the island. The shutters change its light immediately, and dusk changes smoothly over several game hours. |
+
+## Fishing expedition update
+
+The island now uses an original underwater inset so the lure, bubbles, fish approach, bite, and reel are visible together. The lure can be nudged after the first request. Field catches feed a fish album with habitat clues and personal size records. Home-grown crops and foraged berries become bait, which is spent on landing a catch. Optional drift lines quietly fish in the current spot while the game is open, with optional automatic selling.
+
+Nori’s Shell Beach dock adds a longer rod, a softer line, and a sea rig for the named skiff. Sail to Moonwater, steer within the bay, and bring back two original fish for Nori’s dock mural. The second request earns a star pennant for the boat. Willowbank uses its own character, map, fish, and illustrated interface.

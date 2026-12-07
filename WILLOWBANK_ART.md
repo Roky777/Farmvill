@@ -123,3 +123,7 @@ The original cutaway cabin looks down across the floor and opens toward the came
 ## Teal tractor
 
 ImageGen produced the original open-seat tractor matching the island’s cutouts. Five isolated PNGs cover east, southeast, south, northeast and north. Mirrored sprites supply the west-facing directions. The renderer places the farmer over the seat in each view.
+
+## Moonwater expedition
+
+Original cel PNGs add the crescent-tailed Moonfin, mint Lantern ray, bait basket, driftwood workbench, dock guide Nori, and coral star pennant. The underwater panel uses the existing reeds and lilac rocks with animated lure, fish, and bubbles.
