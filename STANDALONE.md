@@ -4,7 +4,7 @@ Serve this directory over HTTP and open its root page. In the development worksp
 
 ## Play
 
-Wake beside the bed, go outside, then sow and water at the two garden beds. Walk up to a bank and tap reachable water, or use the gold **Cast** button. Hook the fish when the bobber splashes. Hold the gold button or E to reel and release it when the fish tugs. You can skip the reel challenge from the Bag settings.
+Wake beside the bed, walk to the steps, then sow and water at the two garden beds. The cabin stays open during the day. Walk to furniture and tap the gold button, or tap the furniture to walk there and use it. The chest stores stacks from your bag, the window shutters change the room light, and the bed lets you nap once during the day or sleep after dusk. Walk up to a bank and tap reachable water, or use the gold **Cast** button. Hook the fish when the bobber splashes. Hold the gold button or E to reel and release it when the fish tugs. You can skip the reel challenge from the Bag settings.
 
 Sell your first fish to Mira to open deeper casts and her first request. Each request shows the catch, where to look, and the reward. Start with a Goldfish and Wheat, then follow the requests through Fern Hollow, Willow River and Shell Beach. At Cove Beach, the tide basket can catch a sandfish while you explore. Wild berries and bread restore energy. Rest in the cabin when night falls.
 

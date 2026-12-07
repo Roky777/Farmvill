@@ -1,7 +1,8 @@
-import {aimCast} from './island-angling.js?v=2d3d22fe575e';
-import {requestStatus,requests} from './island-requests.js?v=2d3d22fe575e';
-import {TILE} from './content.js?v=2d3d22fe575e';
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=2d3d22fe575e';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=c0cbeeb78831';
+import {aimCast} from './island-angling.js?v=c0cbeeb78831';
+import {requestStatus,requests} from './island-requests.js?v=c0cbeeb78831';
+import {TILE} from './content.js?v=c0cbeeb78831';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=c0cbeeb78831';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -48,7 +49,7 @@ export function fishingPoint(marker,depth) {
 export const cropRegion={wheat:0,carrot:0,strawberry:1,pumpkin:2,seaBean:3};
 export const tools=['seed','can','rod','shears'];
 export function newIsland() {
-  return {version:1,mapRevision:MAP_REVISION,wake:true,player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
+  return {version:1,mapRevision:MAP_REVISION,wake:true,indoors:false,room:{...cabinStart},chest:{},napDay:0,windowOpen:true,player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
     bag:{},seedsGiven:false,beds:{},grown:{},flags:{},catches:{},buckets:{},berries:{},deepCatches:{},decor:{},basket:null,boat:false,request:0,fieldCatches:{},
     sold:false,watered:false,harvested:false,breadDay:0,seed:'wheat',tools:[...tools],
     settings:{music:.26,effects:.48,reduced:false,assist:false,soundscape:'island'}};
@@ -84,6 +85,12 @@ export function readIsland(storage) {
         !Array.isArray(s.tools) || s.tools.length!==tools.length || !tools.every(tool=>s.tools.includes(tool)) ||
         !s.settings || !['music','effects'].every(id=>nonnegative(s.settings[id])&&s.settings[id]<=1) ||
         !['reduced','assist'].every(id=>typeof s.settings[id]==='boolean')) return newIsland();
+    s.indoors=s.indoors===true;
+    if (!s.room||!cabinWalkable(s.room.x,s.room.y)||!facings.includes(s.room.facing)) s.room={...cabinStart};
+    if (!record(s.chest,(id,n)=>Object.hasOwn(goods,id)&&integer(n)&&n>0&&n<=99) ||
+        Object.keys(s.chest).length>24) s.chest={};
+    if (!integer(s.napDay)||s.napDay>s.day) s.napDay=0;
+    s.windowOpen=s.windowOpen!==false;
     if (!Object.hasOwn(soundscapes,s.settings.soundscape)) s.settings.soundscape='island';
     s.deepCatches??={};s.decor??={};s.basket??=null;s.boat??=false;s.request??=0;s.fieldCatches??={};
     if (typeof s.seedsGiven!=='boolean') s.seedsGiven=true;
@@ -118,8 +125,47 @@ export function sleep(s,fainted=false) {
   s.energy=fainted?50:100;
   s.player={...start,facing:'south'};
   s.wake=true;
+  s.indoors=false;
+  s.room={...cabinStart};
   return ok(fainted?'A fresh morning. You have half energy.':'A fresh morning!','quest');
 }
+export function enterCabin(s) {
+  s.indoors=true;
+  s.room={...cabinDoor};
+}
+export function restInCabin(s) {
+  if (!inCabin(s)||s.wake) return no('Go to your bed to rest.');
+  if (s.time>=BEDTIME || s.energy===0) return sleep(s);
+  if (s.energy>=100 || s.napDay===s.day) return no('Come back at dusk to sleep.');
+  s.napDay=s.day;
+  const rest=Math.min(HOUR,BEDTIME-s.time);
+  s.time+=rest;s.age+=rest;
+  const gained=Math.min(25,100-s.energy);
+  s.energy+=gained;
+  return ok('Rested. +'+Math.round(gained)+' energy.','quest');
+}
+export function canRecoverSeeds(s) {
+  return !s.coins&&!Object.keys(s.beds).length&&['wheatSeed','carrotSeed'].every(id=>!s.bag[id]&&!s.chest?.[id]);
+}
+export function recoverSeeds(s) {
+  if (!canRecoverSeeds(s)) return no('Mira has more seed packets.');
+  if (Object.keys(s.bag).length>10) return no('Make room for two seed packets.');
+  change(s,'wheatSeed',1);change(s,'carrotSeed',1);
+  return ok('Two fresh seed packets!','collect');
+}
+export function moveChestStack(s,id,toChest) {
+  if (!inCabin(s)||s.wake || !Object.hasOwn(goods,id)) return no('Open the cabin chest.');
+  const source=toChest?s.bag:s.chest, destination=toChest?s.chest:s.bag;
+  if (!source[id]) return no('That stack is empty.');
+  if (!destination[id] && Object.keys(destination).length>=(toChest?24:12)) return no(toChest?'Chest full.':'Bag full.');
+  const moved=Math.min(source[id],99-(destination[id]??0));
+  if (!moved) return no('That stack is full.');
+  destination[id]=(destination[id]??0)+moved;
+  source[id]-=moved;
+  if (source[id]===0) delete source[id];
+  return ok(toChest?'Put away '+goods[id].name+'.':'Packed '+goods[id].name+'.','collect');
+}
+
 export function tick(s,ms) {
   const before=s.time;
   s.time=Math.min(FAINT,before+ms);
@@ -190,13 +236,7 @@ export function interact(s,id,crop) {
   }
   if (m.type==='home') {
     if (s.time>=BEDTIME || s.energy===0) return sleep(s);
-    const recoverable=!s.coins && !Object.keys(s.beds).length && !amount(s,'wheatSeed') && !amount(s,'carrotSeed');
-    if (recoverable) {
-      if (Object.keys(s.bag).length>10) return no('Make room for two seed packets.');
-      change(s,'wheatSeed',1);
-      change(s,'carrotSeed',1);
-      return ok('Two fresh seed packets!','collect');
-    }
+    if (canRecoverSeeds(s)) return recoverSeeds(s);
     return no('Come back at dusk to sleep.');
   }
   if (s.time>=MIDNIGHT) return no('Head home to sleep.');

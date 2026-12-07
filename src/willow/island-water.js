@@ -1,8 +1,8 @@
-import {TILE} from './content.js?v=2d3d22fe575e';
-import {markers,waters,contains,outline,crossing} from './island-map.js?v=2d3d22fe575e';
-import {fishingPoint} from './island-state.js?v=2d3d22fe575e';
-import {noise} from './scenery.js?v=2d3d22fe575e';
-import {breezeCycle,phaseAngle} from './island-breeze.js?v=2d3d22fe575e';
+import {TILE} from './content.js?v=c0cbeeb78831';
+import {markers,waters,contains,outline,crossing} from './island-map.js?v=c0cbeeb78831';
+import {fishingPoint} from './island-state.js?v=c0cbeeb78831';
+import {noise} from './scenery.js?v=c0cbeeb78831';
+import {breezeCycle,phaseAngle} from './island-breeze.js?v=c0cbeeb78831';
 
 const ponds=new Set(['pond-fish','lily-fish','fern-fish']);
 const fishingSpots=markers.filter(marker=>marker.type==='fish').map(marker=>({
@@ -75,6 +75,7 @@ export class IslandWater {
         c.clip(clear,'evenodd');
       }
       if (!box) this.surf(c,time,visible);
+      else this.depthColor(c,box,view,index);
       for (const tile of tilesOnScreen) for (const entry of tile.ripples) {
         if (entry.body===index&&visible(entry.x,entry.y,58)) this.glint(c,entry,time,index);
       }
@@ -89,10 +90,35 @@ export class IslandWater {
         if (marker.id!==castTarget) {
           this.poolRings(c,px,py,time);
           const [dx,dy]=marker.deep;
-          if (showDeep && visible(dx,dy,45)) this.poolRings(c,dx,dy,time,'221,199,250');
+          if (visible(dx,dy,70)) {
+            if (showDeep) this.poolRings(c,dx,dy,time,'221,199,250');
+            if (time) this.swimmers(c,dx,dy,time,index);
+          }
         }
       }
       c.restore();
+    }
+  }
+  depthColor(c,box,view,index) {
+    const cx=(box.left+box.right)*.5,cy=(box.top+box.bottom)*.5;
+    const radius=Math.max(90,Math.min(box.right-box.left,box.bottom-box.top)*.59);
+    const shade=c.createRadialGradient(cx,cy,0,cx,cy,radius);
+    shade.addColorStop(0,index===2?'#17686880':'#164c8677');
+    shade.addColorStop(.6,index===2?'#1c8e7350':'#2367a64b');
+    shade.addColorStop(1,'#387bc900');
+    c.fillStyle=shade;c.fillRect(view.x,view.y,view.width,view.height);
+  }
+  swimmers(c,x,y,time,body) {
+    for (let i=0;i<3;i++) {
+      const phase=breezeCycle(time,6300+i*1170,i*.34+noise(x,y));
+      const turn=phaseAngle(phase);
+      const sx=x+Math.sin(turn)*(54+i*15),sy=y+Math.cos(turn)*17+(i-1)*15;
+      if (waterBody(sx,sy)!==body) continue;
+      const size=4.6+i*.7, sign=Math.cos(turn)>=0?1:-1;
+      c.fillStyle='rgba(18,68,105,'+(.13+.12*Math.sin(phase*Math.PI))+')';
+      c.beginPath();c.ellipse(sx,sy,size,2.2,.14*sign,0,Math.PI*2);c.fill();
+      c.beginPath();c.moveTo(sx-sign*size,sy);c.lineTo(sx-sign*(size+4),sy-2.5);
+      c.lineTo(sx-sign*(size+4),sy+2);c.closePath();c.fill();
     }
   }
   surf(c,time,visible) {

@@ -10,6 +10,8 @@ import {SAVE,HOUR,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt
 import {aimCast,findCast,hookFish,workLine} from '../src/willow/island-angling.js';
 import {requestStatus} from '../src/willow/island-requests.js';
 import {castFromShore,completeRequest} from '../src/willow/island-state.js';
+import {cabinFixtures,cabinStart,cabinWalkable} from '../src/willow/island-cabin.js';
+import {enterCabin,restInCabin,moveChestStack} from '../src/willow/island-state.js';
 import {walkTo} from '../src/willow/island-walk.js';
 
 const island=()=>({...newIsland(),wake:false});
@@ -461,4 +463,44 @@ test('sowing shows the packet through release and watering and shears stay in ha
     assert.equal(frame.col,2);
     assert.ok(toolTip(frame));
   }
+});
+
+test('the cabin has walkable routes to all furnishings and blocks the beds and chest footprints',()=>{
+  for (const fixture of cabinFixtures) {
+    assert.ok(cabinWalkable(fixture.x,fixture.y),fixture.id);
+    const route=walkTo(cabinStart,fixture,null,cabinWalkable);
+    assert.deepEqual(route.at(-1),fixture);
+  }
+  assert.equal(cabinWalkable(190,230),false);
+  assert.equal(cabinWalkable(750,150),false);
+  assert.equal(cabinWalkable(495,497),false);
+});
+
+test('cabin storage safely transfers capacity, persists, and daytime rest works once per day',()=>{
+  const s=island();
+  s.energy=60;
+  assert.equal(moveChestStack(s,'wheatSeed',true).ok,false);
+  enterCabin(s);
+  s.bag.wheatSeed=5;
+  s.chest.wheatSeed=97;
+  assert.equal(moveChestStack(s,'wheatSeed',true).ok,true);
+  assert.equal(s.chest.wheatSeed,99);
+  assert.equal(s.bag.wheatSeed,3);
+  assert.equal(moveChestStack(s,'wheatSeed',true).ok,false);
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(loaded.indoors,true);
+  assert.deepEqual(loaded.room,s.room);
+  assert.equal(moveChestStack(loaded,'wheatSeed',false).ok,true);
+  assert.equal(loaded.bag.wheatSeed,99);
+  assert.equal(loaded.chest.wheatSeed,3);
+  assert.equal(restInCabin(loaded).ok,true);
+  assert.equal(loaded.energy,85);
+  assert.equal(loaded.time,HOUR);
+  assert.equal(restInCabin(loaded).ok,false);
+  loaded.time=MIDNIGHT-1;
+  assert.ok(restInCabin(loaded).ok);
+  assert.equal(loaded.wake,true);
+  assert.deepEqual(loaded.room,cabinStart);
+  assert.equal(loaded.energy,100);
+  assert.equal(loaded.day,2);
 });

@@ -1,17 +1,18 @@
-import {Renderer} from './render.js?v=2d3d22fe575e';
-import {noise} from './scenery.js?v=2d3d22fe575e';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=2d3d22fe575e';
-import {TILE} from './content.js?v=2d3d22fe575e';
-import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=2d3d22fe575e';
-import {IslandTerrain, paint, oval} from './island-terrain.js?v=2d3d22fe575e';
-import {breeze,brushBend} from './island-breeze.js?v=2d3d22fe575e';
-import {fishOffset} from './island-angling.js?v=2d3d22fe575e';
-import {IslandWater,waterBody} from './island-water.js?v=2d3d22fe575e';
-import {goods,phase,HOUR,activityVisible} from './island-state.js?v=2d3d22fe575e';
+import {Renderer} from './render.js?v=c0cbeeb78831';
+import {noise} from './scenery.js?v=c0cbeeb78831';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=c0cbeeb78831';
+import {TILE} from './content.js?v=c0cbeeb78831';
+import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion} from './island-map.js?v=c0cbeeb78831';
+import {IslandTerrain, paint, oval} from './island-terrain.js?v=c0cbeeb78831';
+import {breeze,brushBend} from './island-breeze.js?v=c0cbeeb78831';
+import {fishOffset} from './island-angling.js?v=c0cbeeb78831';
+import {cabinView,closeFixture,inCabin} from './island-cabin.js?v=c0cbeeb78831';
+import {IslandWater,waterBody} from './island-water.js?v=c0cbeeb78831';
+import {goods,phase,HOUR,activityVisible} from './island-state.js?v=c0cbeeb78831';
 
 const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
   island-farmer-field island-farmer-water island-farmer-fishing island-farmer-shears island-farmer-wheat
-  island-farmer-hands island-cabin-wake island-cove-house island-cove-shop island-cove-boat
+  island-farmer-hands island-cove-house island-cove-shop island-cove-boat
   island-cove-flowerbox island-tide-basket island-cove-chime island-cel-grass island-cel-leaves
   island-cel-oak island-cel-canopy island-cel-blossom island-cel-fern island-cel-willow island-cel-palm
   island-cel-seedheads island-cel-reeds island-cel-lilies island-cel-rocks island-cel-jetty
@@ -34,22 +35,26 @@ export class IslandRenderer extends Renderer {
   }
   drawIsland(app,time) {
     const {ctx:c}=this, {s,view,focus,cast}=app;
-    const {width:w,height:h}=view, t=s.settings.reduced?0:time;
+    const t=s.settings.reduced?0:time;
+    const {width:w,height:h}=inCabin(s)?cabinView:view;
+    c.setTransform(this.canvas.width/w,0,0,this.canvas.height/h,0,0);
     c.clearRect(0,0,w,h);
-    if (s.wake) {
-      c.drawImage(this.art.get('island-room-cutaway'),0,0,w,h);
-      const light=c.createRadialGradient(w*.48,h*.53,0,w*.48,h*.53,w*.37);
-      light.addColorStop(0,'#fff2ad25');light.addColorStop(1,'#fff2ad00');
-      c.fillStyle=light;c.fillRect(0,0,w,h);
-      if (s.decor.flowerbox) this.sprite('island-cove-flowerbox',w*.355,h*.245,w*.079);
-      if (s.decor.chime) this.sprite('island-cove-chime',w*.450,h*.175,w*.028);
-      this.cabinFarmer(app,time);
+    if (inCabin(s)) {
+      this.drawCabin(app,t);
       return;
     }
     c.fillStyle='#386db6';c.fillRect(0,0,w,h);
     c.save();c.translate(-view.x,-view.y);
     const tiles=this.terrain.prepare(view), visible=visibleWorld(view);
-    for (const tile of tiles) c.drawImage(tile.image,tile.x,tile.y);
+    // Align shared tile edges to the same physical pixels at fractional zoom.
+    const sx=this.canvas.width/w, sy=this.canvas.height/h;
+    for (const tile of tiles) {
+      const x=view.x+Math.round((tile.x-view.x)*sx)/sx;
+      const y=view.y+Math.round((tile.y-view.y)*sy)/sy;
+      const right=view.x+Math.round((tile.x+tile.image.width-view.x)*sx)/sx;
+      const bottom=view.y+Math.round((tile.y+tile.image.height-view.y)*sy)/sy;
+      c.drawImage(tile.image,x,y,right-x,bottom-y);
+    }
     this.water.draw(c,view,t,tiles,(...args)=>this.sprite(...args),cast?.target,s.sold);
     if (app.fishingAim && !cast && !app.dialog.open) {
       const [x,y]=app.fishingAim.point, pulse=t?(t%1250)/1250:.5;
@@ -207,10 +212,19 @@ export class IslandRenderer extends Renderer {
       const k=s.settings.reduced?1:1-(reward.until-s.age)/reward.duration;
       const [x,y]=reward.origin??[reward.target.x,reward.target.y];
       const progress=1-Math.pow(1-k,2);
-      this.sprite(goods[reward.item].art??reward.item,x+(s.player.x-x)*progress,
-        y+(s.player.y-y)*progress-37-Math.sin(Math.PI*progress)*60,37);
+      const px=x+(s.player.x-x)*progress, py=y+(s.player.y-y)*progress-37-Math.sin(Math.PI*progress)*60;
+      if (t&&k<.65&&reward.effect==='reel') {
+        c.strokeStyle='rgba(225,255,246,'+(.78*(1-k/.65))+')';c.lineWidth=2;
+        c.beginPath();c.ellipse(x,y,7+k*38,3+k*12,0,0,Math.PI*2);c.stroke();
+        for (let i=0;i<5;i++) {
+          const angle=i*Math.PI*.4;
+          oval(c,x+(8+k*30)*Math.cos(angle),y+(4+k*15)*Math.sin(angle)-Math.sin(k*Math.PI)*15,1.7,1.7,
+            'rgba(255,238,178,'+(.78*(1-k/.65))+')');
+        }
+      }
+      this.sprite(goods[reward.item].art??reward.item,px,py,33+Math.sin(progress*Math.PI)*7);
     }
-    if (s.time<HOUR*12) this.dayAir(view,t,s.time);
+    if (s.time<HOUR*13) this.dayAir(view,t,s.time);
     const showingAction=app.effect?.target?.id===focus?.id&&app.effect?.until>s.age;
     if (focus && !cast && !app.dialog.open && !showingAction) {
       const home=focus.type==='home'&&s.time<HOUR*14&&s.energy>0;
@@ -221,43 +235,80 @@ export class IslandRenderer extends Renderer {
     if (app.guide && !app.dialog.open && !cast) this.drawGuide(app.guide,s,view,t);
     this.lighting(s,view,t);
   }
-  cabinFarmer(app,time) {
-    if (!app.insideReady) return;
-    const c=this.ctx, {width,height}=app.view;
-    const elapsed=Math.max(0,time-app.cabinStarted);
-    const exit=app.cabinExit?Math.min(1,Math.max(0,(time-app.cabinExit)/1420)):0;
-    const cross=Math.min(1,exit/.43), down=Math.max(0,(exit-.43)/.57);
-    const x=width*(.30+.195*cross), y=height*(.49+.405*down);
-    const tall=height*.15;
-    this.shadow(x,y-3,tall*.63);
-    if (exit) {
-      const pose=farmerFrame({facing:cross<1?'east':'south',moving:true,distance:exit*270});
-      this.drawFarmer(x,y,pose,tall/132);
-    } else {
-      const image=this.art.get('island-cabin-wake');
-      const col=app.s.settings.reduced?3:Math.min(3,Math.floor(elapsed/170));
-      c.drawImage(image,col*160,0,160,160,x-tall*.56,y-tall*151/160,tall*1.12,tall);
+  drawCabin(app,time) {
+    const {ctx:c}=this,{s}=app,{width:w,height:h}=cabinView;
+    c.drawImage(this.art.get('island-room-cutaway'),0,0,w,h);
+    if (s.decor.flowerbox) this.sprite('island-cove-flowerbox',238,115,62);
+    if (s.decor.chime) this.sprite('island-cove-chime',424,123,25);
+    const night=Math.max(0,Math.min(1,(s.time/HOUR-10)/4));
+    if (night || !s.windowOpen) {
+      c.fillStyle='rgba(28,34,81,'+(.32*night+(s.windowOpen?0:.12))+')';
+      c.fillRect(0,0,w,h);
+      const glow=c.createRadialGradient(140,370,4,140,370,154);
+      glow.addColorStop(0,'rgba(255,197,106,'+(.19+night*.24)+')');
+      glow.addColorStop(1,'#ffcb7000');
+      oval(c,140,370,154,118,glow);
+    }
+    if (s.windowOpen && night<1) {
+      const light=c.createRadialGradient(330,177,6,330,177,147);
+      light.addColorStop(0,'rgba(255,249,177,'+(.26*(1-night))+')');
+      light.addColorStop(1,'#fff6ad00');
+      oval(c,333,180,147,106,light);
+      if (time) for (let i=0;i<7;i++) {
+        const phase=(time*.00011+i*.151)%1;
+        const x=302+i*9+Math.sin(phase*Math.PI*2+i)*13;
+        const y=186-phase*68+Math.cos(i*9)*22;
+        oval(c,x,y,1.35,1.35,'rgba(255,250,196,'+(Math.sin(phase*Math.PI)*.7*(1-night))+')');
+      }
+    }
+    if (!s.windowOpen) {
+      c.fillStyle='#496a91';c.fillRect(323,49,64,58);
+      c.strokeStyle='#8aabc6';c.lineWidth=1.4;
+      for (let y=54;y<103;y+=8) { c.beginPath();c.moveTo(326,y);c.lineTo(384,y);c.stroke(); }
+      c.fillStyle='#bfa978';c.fillRect(353,49,3,58);
+    }
+    if (s.wake) return;
+    const {x,y,facing}=s.room;
+    this.shadow(x,y,34);
+    this.drawFarmer(x,y,farmerFrame({facing,moving:app.moving,distance:app.distance,
+      time,reduced:s.settings.reduced}),farmerScale*.91);
+    const fixture=closeFixture(s.room);
+    if (fixture && !app.dialog.open) {
+      c.strokeStyle='#ffe6a9';c.lineWidth=2;
+      c.beginPath();c.ellipse(fixture.x,fixture.y+4,19,7,0,0,Math.PI*2);c.stroke();
+    } else if (!app.dialog.open) {
+      const doorY=477;
+      c.fillStyle='#ffe3a5';c.beginPath();c.moveTo(490,doorY-7);c.lineTo(500,doorY-7);c.lineTo(495,doorY);c.closePath();c.fill();
     }
   }
   dayAir(view,time,age) {
     const c=this.ctx, width=view.width, height=view.height, visible=visibleWorld(view);
-    const glow=[[83,249],[96,239],[115,234],[121,255],[144,250],[193,168],[180,107],[387,137]];
-    const warmth=1-Math.min(.67,age/(HOUR*19));
+    const glow=[[87,246],[96,239],[116,233],[121,255],[146,249],[193,168],[180,107],[387,137]];
+    const warmth=1-Math.min(.87,age/(HOUR*14));
     for (const [tx,ty] of glow) {
       const x=tx*TILE,y=ty*TILE;
       if (!visible(x,y,240)) continue;
-      const shift=time?Math.sin(time/3400+tx)*23:0;
+      const shift=time?Math.sin(time/5200+tx)*27:0;
       const glint=c.createRadialGradient(x+shift,y,6,x+shift,y,170);
-      glint.addColorStop(0,'rgba(255,242,174,'+(.19*warmth)+')');
-      glint.addColorStop(.55,'rgba(246,249,186,'+(.09*warmth)+')');
+      glint.addColorStop(0,'rgba(255,242,174,'+(.30*warmth)+')');
+      glint.addColorStop(.55,'rgba(246,249,186,'+(.13*warmth)+')');
       glint.addColorStop(1,'#ddffd900');
       oval(c,x+shift,y,170,115,glint,.28);
       const startX=x-180+shift,startY=y-272;
       const beam=c.createLinearGradient(startX,startY,x+125,y+128);
-      beam.addColorStop(0,'#fff0ae00');beam.addColorStop(.48,'rgba(255,248,190,'+(.086*warmth)+')');beam.addColorStop(1,'#fff0ae00');
+      beam.addColorStop(0,'#fff0ae00');beam.addColorStop(.48,'rgba(255,248,190,'+(.11*warmth)+')');beam.addColorStop(1,'#fff0ae00');
       c.fillStyle=beam;c.beginPath();
       c.moveTo(startX-35,startY);c.lineTo(startX-4,startY);
       c.lineTo(x+124,y+127);c.lineTo(x+29,y+111);c.closePath();c.fill();
+    }
+    const pockets=[[88,247],[118,236],[180,103],[205,171],[382,145],[445,314]];
+    for (const [tx,ty] of pockets) {
+      const x=tx*TILE+(time?Math.sin(time/5600+tx)*32:0), y=ty*TILE;
+      if (!visible(x,y,190)) continue;
+      const fog=c.createRadialGradient(x,y,3,x,y,137);
+      fog.addColorStop(0,'rgba(207,248,214,'+(.19*warmth)+')');
+      fog.addColorStop(1,'#bdffde00');
+      oval(c,x,y,154,48,fog,-.18);
     }
     if (!time) return;
     // World-space pollen, so drifting motes don't stick to the camera.
@@ -278,7 +329,15 @@ export class IslandRenderer extends Renderer {
   lighting(s,view,time) {
     const c=this.ctx, {width,height}=view;
     const hour=8+s.time/HOUR;
-    const dusk=Math.max(0,Math.min(1,(hour-18)/4));
+    const dusk=Math.max(0,Math.min(1,(hour-17.5)/4.5));
+    const sunset=Math.max(0,1-Math.abs(hour-18.8)/2.5);
+    if (sunset) {
+      const apricot=c.createLinearGradient(0,0,width,height);
+      apricot.addColorStop(0,'rgba(255,184,136,'+(.32*sunset)+')');
+      apricot.addColorStop(.6,'rgba(223,160,164,'+(.13*sunset)+')');
+      apricot.addColorStop(1,'#ebaaa300');
+      c.fillStyle=apricot;c.fillRect(0,0,width,height);
+    }
     if (dusk===0) {
       const light=.045+Math.max(0,1-s.time/(HOUR*4))*.05;
       const sunlight=c.createLinearGradient(0,0,width,height);
@@ -288,19 +347,27 @@ export class IslandRenderer extends Renderer {
       return;
     }
     const night=c.createLinearGradient(0,0,width,height);
-    night.addColorStop(0,'rgba(39,46,103,'+(dusk*.40)+')');
-    night.addColorStop(.65,'rgba(86,53,129,'+(dusk*.34)+')');
-    night.addColorStop(1,'rgba(40,56,103,'+(dusk*.42)+')');
+    night.addColorStop(0,'rgba(24,39,97,'+(dusk*.48)+')');
+    night.addColorStop(.65,'rgba(62,52,121,'+(dusk*.38)+')');
+    night.addColorStop(1,'rgba(31,48,98,'+(dusk*.45)+')');
     c.fillStyle=night;c.fillRect(0,0,width,height);
     const visible=visibleWorld(view);
     for (const id of ['cabin','mira-shop']) {
       const {x,y}=markerById[id];
       if (!visible(x,y)) continue;
-      const px=x-view.x+24,py=y-view.y-64;
+      const px=x-view.x+24,py=y-view.y-72;
       const glow=c.createRadialGradient(px,py,2,px,py,102);
       glow.addColorStop(0,'rgba(255,207,119,'+(dusk*.44)+')');
       glow.addColorStop(1,'#ffe19a00');
-      oval(c,px,py,102,102,glow);
+      oval(c,px,py,102,79,glow);
+      const bulbs=id==='cabin'?[[-44,-131],[36,-107]]:[[-42,-95],[43,-89]];
+      for (const [dx,dy] of bulbs) {
+        const lx=x-view.x+dx, ly=y-view.y+dy;
+        const lamp=c.createRadialGradient(lx,ly,0,lx,ly,34);
+        lamp.addColorStop(0,'rgba(255,223,144,'+(.66*dusk)+')');
+        lamp.addColorStop(1,'#ffbf7400');
+        oval(c,lx,ly,32,36,lamp);
+      }
     }
     if (!time) return;
     const seen=Math.floor(view.x/210), down=Math.floor(view.y/210);

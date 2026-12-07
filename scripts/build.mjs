@@ -7,7 +7,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const out=join(root,'dist');
 const versionable=new Set(['.html','.js','.css']);
 const reference=/(\.\/[^"'()\s]+?\.(?:js|css|png|webp|woff2))(\?v=[a-f0-9]{12})?(?=["')])/g;
-const files=['index.html','willow.css','willow.js','README.md','WILLOWBANK_ART.md','.nojekyll'];
+const files=['index.html','willow.css','willow.js','README.md','WILLOWBANK_ART.md','ORION_BLUE_30FPS_STUDY.md','.nojekyll'];
 
 async function walk(path) {
   const entries=await readdir(join(root,path),{withFileTypes:true});
