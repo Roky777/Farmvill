@@ -1,8 +1,9 @@
-import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=c0cbeeb78831';
-import {aimCast} from './island-angling.js?v=c0cbeeb78831';
-import {requestStatus,requests} from './island-requests.js?v=c0cbeeb78831';
-import {TILE} from './content.js?v=c0cbeeb78831';
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=c0cbeeb78831';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=798b5319893e';
+import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=798b5319893e';
+import {aimCast} from './island-angling.js?v=798b5319893e';
+import {requestStatus,requests} from './island-requests.js?v=798b5319893e';
+import {TILE} from './content.js?v=798b5319893e';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=798b5319893e';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -49,7 +50,7 @@ export function fishingPoint(marker,depth) {
 export const cropRegion={wheat:0,carrot:0,strawberry:1,pumpkin:2,seaBean:3};
 export const tools=['seed','can','rod','shears'];
 export function newIsland() {
-  return {version:1,mapRevision:MAP_REVISION,wake:true,indoors:false,room:{...cabinStart},chest:{},napDay:0,windowOpen:true,player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
+  return {version:1,mapRevision:MAP_REVISION,wake:true,indoors:false,room:{...cabinStart},chest:{},napDay:0,windowOpen:true,tractor:{...tractorHome},player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
     bag:{},seedsGiven:false,beds:{},grown:{},flags:{},catches:{},buckets:{},berries:{},deepCatches:{},decor:{},basket:null,boat:false,request:0,fieldCatches:{},
     sold:false,watered:false,harvested:false,breadDay:0,seed:'wheat',tools:[...tools],
     settings:{music:.26,effects:.48,reduced:false,assist:false,soundscape:'island'}};
@@ -97,6 +98,11 @@ export function readIsland(storage) {
     if (s.mapRevision!==MAP_REVISION || !walkable(s.player.x,s.player.y,s.flags) ||
         !facings.includes(s.player.facing)) s.player={...start,facing:'south'};
     s.mapRevision=MAP_REVISION;
+    if (!s.tractor || !facings.includes(s.tractor.facing) || !tractorWalkable(s.tractor.x,s.tractor.y,s.flags)) {
+      s.tractor={...tractorHome};
+    } else {
+      s.tractor.riding=s.tractor.riding===true&&!inCabin(s)&&tractorWalkable(s.player.x,s.player.y,s.flags);
+    }
     if (s.time>=FAINT) sleep(s,true);
     return s;
   } catch { return newIsland(); }
@@ -119,6 +125,7 @@ function spendEnergy(s,energy) {
 }
 const tired=()=>no('Low energy. Eat a berry or some bread.');
 export function sleep(s,fainted=false) {
+  if (s.tractor?.riding) s.tractor={...tractorHome};
   s.age+=24*HOUR-s.time;
   s.time=0;
   s.day++;
@@ -129,7 +136,27 @@ export function sleep(s,fainted=false) {
   s.room={...cabinStart};
   return ok(fainted?'A fresh morning. You have half energy.':'A fresh morning!','quest');
 }
+export function toggleTractor(s) {
+  if (inCabin(s)) return no('The tractor is outside.');
+  if (s.tractor.riding) {
+    s.tractor={...s.player,riding:false};
+    const {x,y}=s.player;
+    for (const [dx,dy] of [[-32,0],[32,0],[0,26],[0,-26]]) {
+      if ([.5,1].every(step=>walkable(x+dx*step,y+dy*step,s.flags))) {
+        s.player={...s.player,x:x+dx,y:y+dy};
+        break;
+      }
+    }
+    return ok('Tractor parked.','confirm');
+  }
+  if (!nearTractor(s.player,s.tractor,s.flags)) return no('Walk a little closer to the tractor.');
+  const {x,y,facing}=s.tractor;
+  s.player={x,y,facing};
+  s.tractor.riding=true;
+  return ok('Use the same controls to drive.','quest');
+}
 export function enterCabin(s) {
+  if (s.tractor?.riding) toggleTractor(s);
   s.indoors=true;
   s.room={...cabinDoor};
 }
@@ -186,7 +213,7 @@ export function castAt(s,id,depth='shallow') {
   return {target:id,depth,started:s.age,bite,end:first||s.settings.assist?Infinity:bite+5000};
 }
 export function castFromShore(s,aim) {
-  if (!aim || s.wake || s.time>=MIDNIGHT || s.energy<3) return null;
+  if (!aim || s.tractor?.riding || s.wake || s.time>=MIDNIGHT || s.energy<3) return null;
   const [x,y]=aim.point;
   const spot=aimCast(s,{x,y});
   if (!spot || s.buckets[spot.target]) return null;

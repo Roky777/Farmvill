@@ -15,6 +15,10 @@ Sell your first fish to Mira to open deeper casts and her first request. Each re
 
 Progress saves to this browser. The previous five-chapter campaign and its separate save are available with `?campaign`.
 
+## Tractor
+
+The teal tractor starts beside the cabin. Walk up to it and choose **Hop on**. Drive with the same controls you use to walk, then choose **Hop off** to park and use your tools. The tractor follows the island’s open land paths, and its parking spot is saved.
+
 ## Playtest tools
 
 Add `?playtest` to the island URL. Open **Playtest** or press **F2** to jump to open landmarks, ripen crops, adjust coins and energy, open all paths, or test midnight. **Restart island** asks for confirmation before clearing the island save.

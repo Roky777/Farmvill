@@ -119,3 +119,7 @@ The original cutaway cabin looks down across the floor and opens toward the came
 | --- | --- |
 | Steep overhead cutaway of a coastal bedroom with coral bedding, a lilac wave rug, and steps on the open front edge | `island-room-cutaway.png` |
 | Saturated flat-color wetland plants, wooden landmarks, shopkeeper, supplies, crops and toolbar icons | `island-cel-*.png` |
+
+## Teal tractor
+
+ImageGen produced the original open-seat tractor matching the island’s cutouts. Five isolated PNGs cover east, southeast, south, northeast and north. Mirrored sprites supply the west-facing directions. The renderer places the farmer over the seat in each view.

@@ -12,6 +12,8 @@ import {requestStatus} from '../src/willow/island-requests.js';
 import {castFromShore,completeRequest} from '../src/willow/island-state.js';
 import {cabinFixtures,cabinStart,cabinWalkable} from '../src/willow/island-cabin.js';
 import {enterCabin,restInCabin,moveChestStack} from '../src/willow/island-state.js';
+import {tractorHome,tractorArt,tractorWalkable,tractorPose} from '../src/willow/island-tractor.js';
+import {toggleTractor} from '../src/willow/island-state.js';
 import {walkTo} from '../src/willow/island-walk.js';
 
 const island=()=>({...newIsland(),wake:false});
@@ -503,4 +505,35 @@ test('cabin storage safely transfers capacity, persists, and daytime rest works 
   assert.deepEqual(loaded.room,cabinStart);
   assert.equal(loaded.energy,100);
   assert.equal(loaded.day,2);
+});
+
+test('the tractor mounts nearby and saves both riding and parked positions',()=>{
+  const s=island();
+  assert.equal(toggleTractor(s).ok,false);
+  assert.ok(tractorWalkable(tractorHome.x,tractorHome.y,s.flags));
+  s.player={x:tractorHome.x+34,y:tractorHome.y,facing:'west'};
+  assert.ok(toggleTractor(s).ok);
+  assert.equal(s.tractor.riding,true);
+  s.player.y+=80;
+  const storage={getItem:()=>JSON.stringify(s)};
+  const loaded=readIsland(storage);
+  assert.ok(loaded.tractor.riding);
+  assert.equal(loaded.player.y,s.player.y);
+  assert.ok(toggleTractor(loaded).ok);
+  assert.equal(loaded.tractor.riding,false);
+  assert.equal(loaded.tractor.y,s.player.y);
+  assert.notEqual(loaded.player.x,loaded.tractor.x);
+});
+
+test('the tractor stays on land and uses the open river crossing',()=>{
+  const flags={'first-brush':true,'fern-path':true,'river-path':true,'shell-path':true};
+  assert.equal(tractorWalkable(119.5*32,259.3*32,flags),false);
+  assert.equal(tractorWalkable(120*32,263*32,flags),false);
+  assert.equal(tractorWalkable(387*32,143*32,{}),false);
+  assert.ok(tractorWalkable(387*32,143*32,flags));
+  const bridge=walkTo({x:380*32,y:143*32},{x:394*32,y:143*32},flags,tractorWalkable);
+  assert.ok(bridge.length);
+  for (const facing of ['north','south','east','west','northeast','northwest','southeast','southwest']) {
+    assert.ok(tractorArt.includes(tractorPose({facing}).id));
+  }
 });
