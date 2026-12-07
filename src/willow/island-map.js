@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=603c7d60c11e';
+import {center, TILE} from './content.js?v=f4f2b50d9b5e';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -112,6 +112,8 @@ export const markers = [
   marker('strawberry-bed','plot',[230,116],'Strawberry bed',{crop:'strawberry'}),
   marker('fallen-log','discover',[112,306],'Fallen log',{message:'A tiny beetle peeks out.'}),
   marker('flower-clearing','discover',[151,218],'Wildflowers',{art:'island-cel-flowers',message:'A bee hums among the wildflowers.'}),
+  marker('shell-dune','shell',[108,336],'Seashell'),
+  marker('shell-cove','shell',[128,353],'Seashell'),
   marker('shore-lookout','discover',[141,342],'Driftwood lookout',{art:'island-cel-driftwood',message:'You can hear the waves from here.'}),
   marker('river-path','clear',[295,114],'Willow River',{cost:48}),
   marker('river-fish','fish',[382,151],'Willow River',{float:[387,151],catches:['pebblefish','stripefin'],deep:{float:[388,153],catches:['stripefin','goldfish']}}),

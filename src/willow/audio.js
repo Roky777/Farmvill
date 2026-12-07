@@ -5,7 +5,7 @@ const audioURL=(path,relative=base)=>{
   return url;
 };
 const files={plant:'seed',water:'water',harvest:'harvest',coin:'coins',feed:'animal-chicken',collect:'soft-impact',
-  quest:'chime',splash:'water',reel:'chime',step:'step-a',confirm:'wood',back:'soft-impact',eat:'soft-impact'};
+  quest:'chime',splash:'water',reel:'chime',step:'step-a',chop:'wood',confirm:'wood',back:'soft-impact',eat:'soft-impact'};
 export class Sound {
   constructor({layered=false}={}) {
     this.layered=layered;
@@ -38,6 +38,7 @@ export class Sound {
   }
   setMuted(muted,settings,map) {
     this.muted=muted;
+    if (muted) this.rain?.pause();
     this.sync(settings,map,true);
   }
   sync(settings,map,force=false) {
@@ -67,6 +68,20 @@ export class Sound {
       if (t<1) requestAnimationFrame(fade);
     };
     requestAnimationFrame(fade);
+  }
+  weather(strength,settings) {
+    if (!this.started||!this.layered) return;
+    const gain=this.muted?0:strength*settings.effects*.47;
+    if (gain<.004) { this.rain?.pause();return; }
+    if (!this.rain) {
+      this.rain=new Audio(audioURL('../../assets/willow/island-rain.mp3',import.meta.url));
+      this.rain.loop=true;
+    }
+    this.rain.volume=gain;
+    if (this.rain.paused&&!this.rainStarting) {
+      this.rainStarting=true;
+      this.rain.play().then(()=>{this.rainStarting=false;}).catch(()=>{});
+    }
   }
   play(id,settings) {
     if (!this.started || this.muted || !settings?.effects || !files[id]) return;

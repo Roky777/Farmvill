@@ -127,3 +127,7 @@ ImageGen produced the original open-seat tractor matching the island’s cutouts
 ## Moonwater expedition
 
 Original cel PNGs add the crescent-tailed Moonfin, mint Lantern ray, bait basket, driftwood workbench, dock guide Nori, and coral star pennant. The underwater panel uses the existing reeds and lilac rocks with animated lure, fish, and bubbles.
+
+## Wind and tide-pool pass
+
+ImageGen supplied individual mossy stepping stones in four colors, white-flowered wind and ground grasses, dune grass, seashells, an axe, a stump, split logs, a blown leaf, a fish sign, and three UI plates with a square shop tile. The stone paths follow the trails with varied turns and spacing. The rain and wind layer uses an original synthesized loop, drifting leaves, moving foliage, streaks, and surface rings.

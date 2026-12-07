@@ -13,7 +13,7 @@ export const requests=[
     note:'Find a Stripefin in Willow River. The river lure brings it in faster.',
     reward:'Shell Beach trail fund of 76 coins',coins:76},
   {name:'A welcome at Shell Beach',items:{shorecrab:1,seaBean:1},spot:'shell-fish',catch:'shorecrab',gate:'shell-path',
-    hint:'Try the deep tide pools and plant a Sea Bean near the beach.',
+    hint:'Shell Beach tide pools · gold bubbles. Plant a Sea Bean nearby.',
     note:'Bring Mira a Shore Crab from the tide pools and a Sea Bean grown on the island.',
     reward:'20 coins for a beach boat',coins:20},
 ];

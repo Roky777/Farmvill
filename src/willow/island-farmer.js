@@ -29,6 +29,7 @@ export function farmerHeading(dx,dy,old) {
 }
 
 const effects={
+  chop:{sheet:'island-farmer-field',duration:720,contact:.56,frames:[0,0,1,2,1,0]},
   water:{sheet:'island-farmer-water',duration:940,contact:.44,frames:[0,1,2,2,2,3]},
   clear:{sheet:'island-farmer-shears',duration:860,contact:.68,frames:[0,1,2,1,2,3]},
   sow:{sheet:'island-farmer-field',duration:690,contact:.44,frames:[0,1,2,2,3]},
@@ -124,6 +125,10 @@ export function farmerFrame({facing,moving,distance,age,time=0,cast,effect,reduc
     const col=reduced?action.frames[Math.floor(action.frames.length/2)]:action.frames[Math.floor(t*action.frames.length)];
     const swing=reduced?0:Math.sin(t*Math.PI);
     const frame=pose(action.sheet,col,1+swing*.025,-(action.lift??0)*swing);
+    if (effect.effect==='chop') {
+      const angle=t<.29?-1.8*Math.sin(t/.29*Math.PI/2):t<.56?-1.8+2.65*(t-.29)/.27:.85*(1-t)/.44;
+      return carry(frame,fieldHands[row][col],reduced?.33:angle,'axe');
+    }
     if (effect.effect==='plant' && (t<action.contact||reduced)) {
       return carry(frame,fieldHands[row][col],-.3+t, 'seed');
     }

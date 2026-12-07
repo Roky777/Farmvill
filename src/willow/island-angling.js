@@ -1,5 +1,5 @@
-import {TILE} from './content.js?v=603c7d60c11e';
-import {markerById,available,regionAt,waters,contains,outline} from './island-map.js?v=603c7d60c11e';
+import {TILE} from './content.js?v=f4f2b50d9b5e';
+import {markerById,available,regionAt,waters,contains,outline} from './island-map.js?v=f4f2b50d9b5e';
 
 const lakes=['pond-fish','lily-fish','fern-fish','river-fish','shell-fish'];
 const directions=Array.from({length:24},(_,i)=>[Math.cos(i*Math.PI/12),Math.sin(i*Math.PI/12)]);
@@ -10,6 +10,51 @@ function waterAt({x,y}) {
   const body=waters.findIndex(w=>contains(x/TILE,y/TILE,w.shape));
   if (body>=0) return lakes[body];
   return contains(x/TILE,y/TILE,outline)?null:'sea';
+}
+
+export function movingSchool(marker,age) {
+  const crab=marker.id==='shell-fish';
+  const [tx,ty]=crab?[474,325.2]:marker.id==='offshore-fish'?marker.float:marker.deep.float;
+  const [x,y]=[(tx+.5)*TILE,(ty+.5)*TILE];
+  const phase=age/5100+tx*.13;
+  const point={x:x+Math.cos(phase)*34,y:y+Math.sin(phase*.86)*15};
+  return waterAt(point)===waterAt({x,y})?point:{x,y};
+}
+
+export function closeToSchool(aim,marker,age) {
+  const school=movingSchool(marker,age);
+  return Math.hypot(school.x-aim.point[0],school.y-aim.point[1])<74;
+}
+
+export function castAccuracy(elapsed) {
+  const sweep=((Math.max(0,elapsed)%1350)/1350)*2;
+  return sweep>1?2-sweep:sweep;
+}
+
+export function timedAim(s,aim,accuracy) {
+  const {x,y}=s.player,[tx,ty]=aim.point;
+  const range=Math.hypot(tx-x,ty-y);
+  const strength=accuracy>=.75?1:.52+accuracy*.59;
+  const desired=range*strength;
+  for (let offset=0;offset<=range;offset+=8) {
+    const attempt=desired-offset;
+    if (attempt<18) break;
+    const grounded=aimCast(s,{x:x+(tx-x)*attempt/range,y:y+(ty-y)*attempt/range});
+    if (grounded?.target===aim.target) return grounded;
+  }
+  return null;
+}
+
+export function wetReelPoint(from,to,bodyAt) {
+  const body=bodyAt(...from);
+  for (let n=1;n<=16;n++) {
+    const ratio=n/16, point=[from[0]+(to[0]-from[0])*ratio,from[1]+(to[1]-from[1])*ratio];
+    if (bodyAt(...point)!==body) {
+      const previous=(n-1)/16;
+      return [from[0]+(to[0]-from[0])*previous,from[1]+(to[1]-from[1])*previous];
+    }
+  }
+  return to;
 }
 
 export function aimCast(s,point) {
@@ -58,14 +103,19 @@ export function hookFish(s,cast) {
 export function workLine(s,cast,ms) {
   const f=cast.fight, elapsed=s.age-f.started;
   // Start with a calm stretch so the instruction can be read before the first tug.
-  const cycle=f.strong?2350:2650;
-  f.tugging=elapsed>=1400 && (elapsed-1400)%cycle<(f.strong?970:750);
+  const cycle=f.strong?2190:2380;
+  const pulse=(elapsed-1170)%cycle;
+  const resistance=(f.strong?900:710)+Math.sin(Math.floor(elapsed/cycle)*2.1)*180;
+  f.tugging=elapsed>=1170 && pulse<resistance;
   const dt=ms/1000;
   if (f.holding) {
-    f.progress=Math.min(1,f.progress+dt*(f.tugging?.075:.41+Math.min(s.request,2)*.065));
-    f.tension=Math.min(1,f.tension+dt*(f.tugging?(f.strong?(s.gear?.line?.54:.84):.49):.10));
+    f.progress=Math.min(1,f.progress+dt*(f.tugging?.045:.37+Math.min(s.request,2)*.045));
+    f.tension=Math.min(1,f.tension+dt*(f.tugging?(f.strong?(s.gear?.line?.60:.90):.63):.13));
+    f.released=0;
   } else {
+    f.released=(f.released??0)+dt;
     f.tension=Math.max(0,f.tension-dt*.60);
+    if (f.released>1.5 && !f.gentle) f.progress=Math.max(0,f.progress-dt*.08);
   }
   if (f.progress>=1) return 'landed';
   if (!f.gentle && (f.tension>=1 || elapsed>=24_000)) return 'escaped';

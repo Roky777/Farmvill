@@ -7,7 +7,7 @@ import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDurat
 import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,trails,WALK_SPEED} from '../src/willow/island-map.js';
 import {SAVE,HOUR,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat} from '../src/willow/island-state.js';
 
-import {aimCast,findCast,hookFish,workLine} from '../src/willow/island-angling.js';
+import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from '../src/willow/island-angling.js';
 import {requestStatus} from '../src/willow/island-requests.js';
 import {castFromShore,completeRequest} from '../src/willow/island-state.js';
 import {cabinFixtures,cabinStart,cabinWalkable} from '../src/willow/island-cabin.js';
@@ -15,7 +15,7 @@ import {enterCabin,restInCabin,moveChestStack} from '../src/willow/island-state.
 import {tractorHome,tractorArt,tractorWalkable,tractorPose} from '../src/willow/island-tractor.js';
 import {toggleTractor} from '../src/willow/island-state.js';
 import {offshore,boatWalkable} from '../src/willow/island-expedition.js';
-import {makeBait,dockUpgrade,sailExpedition,turnInExpedition} from '../src/willow/island-state.js';
+import {makeBait,dockUpgrade,sailExpedition,turnInExpedition,chopTree} from '../src/willow/island-state.js';
 import {walkTo} from '../src/willow/island-walk.js';
 
 const island=()=>({...newIsland(),wake:false});
@@ -603,4 +603,41 @@ test('Nori outfits the boat for Moonwater and both expedition requests persist',
   assert.ok(turnInExpedition(loaded).ok);
   assert.equal(loaded.gear.pennant,true);
   assert.equal(loaded.expedition,2);
+});
+
+
+test('timing affects casting range and gold bubbles reliably lead to a shore crab',()=>{
+  const s=island();
+  s.sold=true;s.request=3;s.flags={'first-brush':true,'fern-path':true,'river-path':true,'shell-path':true};
+  at(s,'shell-fish');
+  const target=markerById['shell-fish'];
+  const initial=aimCast(s,movingSchool(target,s.age));
+  assert.ok(initial);
+  const good=timedAim(s,initial,castAccuracy(660));
+  assert.deepEqual(good.point,initial.point);
+  const short=timedAim(s,initial,castAccuracy(90));
+  if (short) assert.notDeepEqual(short.point,good.point);
+  assert.equal(castFromShore(s,good,{timed:true}).item,'shorecrab');
+  assert.ok(castFromShore(s,good,{timed:true}).bite>5000);
+});
+
+test('the reel path stays on the water side of shore and does not cross a land strip',()=>{
+  const body=x=>x>80||x<20?0:null;
+  const [x,y]=wetReelPoint([100,42],[0,24],body);
+  assert.ok(x>80);
+  assert.ok(y<42);
+});
+
+test('three axe strikes leave a persistent stump and add logs once',()=>{
+  const s=island();
+  const tree={x:s.player.x-34,y:s.player.y,key:'3000,8000',region:0};
+  assert.ok(chopTree(s,tree).ok);
+  assert.ok(chopTree(s,tree).ok);
+  assert.equal(s.bag.wood,undefined);
+  assert.ok(chopTree(s,tree).ok);
+  assert.equal(s.bag.wood,2);
+  assert.equal(chopTree(s,tree).ok,false);
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(loaded.treeCuts[tree.key],3);
+  assert.equal(loaded.bag.wood,2);
 });

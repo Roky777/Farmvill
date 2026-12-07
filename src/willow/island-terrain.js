@@ -1,17 +1,20 @@
-import {TILE} from './content.js?v=603c7d60c11e';
-import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=603c7d60c11e';
-import {waterBody} from './island-water.js?v=603c7d60c11e';
-import {noise} from './scenery.js?v=603c7d60c11e';
+import {TILE} from './content.js?v=f4f2b50d9b5e';
+import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=f4f2b50d9b5e';
+import {waterBody} from './island-water.js?v=f4f2b50d9b5e';
+import {noise} from './scenery.js?v=f4f2b50d9b5e';
 import {outline, regions, waters, crossing, sand, trails, buildings, markers, signs, yards, clearings,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=603c7d60c11e';
+  contains, isSand, isWater, regionAt} from './island-map.js?v=f4f2b50d9b5e';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
 const CACHE_LIMIT = 32;
+export const steppingStones=['grey','sand','slate','lilac'].map(id=>'island-stone-'+id);
+export const treeKey=p=>Math.round(p.x)+','+Math.round(p.y);
+const falloff=(x,y,p,r)=>((x-p.x)/r)**2+((y-p.y)/(r*.69))**2;
 const scale = point => point.map(n=>n*TILE);
 const appearance = {
   tree:['island-cel-oak','island-cel-willow','island-cel-blossom','island-cel-willow','island-cel-oak'],
-  grass:['island-cel-leaves','island-cel-fern','island-cel-seedheads'],
+  grass:['island-cel-leaves','island-cel-fern','island-cel-seedheads','island-wind-grass','island-mint-grass'],
   flower:['island-cel-flowers','island-cel-grass'],
   rock:['island-cel-rocks'],
 };
@@ -94,7 +97,7 @@ function canopyAt(cx,cy) {
   return trees;
 }
 
-function trailSurface(points,index) {
+function trailStones(points,index) {
   const curve=points.map(scale), samples=[];
   for (let i=0;i<curve.length-1;i++) {
     const p=curve[Math.max(i-1,0)], a=curve[i], b=curve[i+1], q=curve[Math.min(i+2,curve.length-1)];
@@ -110,24 +113,21 @@ function trailSurface(points,index) {
     }
   }
   samples.push(curve.at(-1));
-  const left=[],right=[];
-  let length=0;
+  let length=34;
+  const stones=[];
   for (const [i,[x,y]] of samples.entries()) {
-    const a=samples[Math.max(i-1,0)],b=samples[Math.min(i+1,samples.length-1)];
-    const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy);
-    if (i) length+=Math.hypot(x-a[0],y-a[1]);
-    const center=index<2?16:index===2?8.5:index>8?13:10.5;
-    const base=center+Math.sin(length/82+index)*2.1+Math.sin(length/29)*1.8;
-    const l=base+Math.sin(length/43+index)*2+noise(index,i)*2;
-    const r=base+Math.cos(length/53+index)*2+noise(i,index)*2;
-    left.push([x-dy/d*l,y+dx/d*l]);
-    right.push([x+dy/d*r,y-dx/d*r]);
+    const before=samples[Math.max(0,i-1)], after=samples[Math.min(samples.length-1,i+1)];
+    if (i) length+=Math.hypot(x-before[0],y-before[1]);
+    if (length<34+noise(i,index)*10 || isWater(x/TILE,y/TILE)) continue;
+    const angle=Math.atan2(after[1]-before[1],after[0]-before[0]);
+    const scatter=(noise(index+21,i)-.5)*10;
+    const hue=noise(i+7,index+31);
+    const color=hue<.36?0:hue<.67?1:hue<.84?2:3;
+    stones.push({x:x+Math.sin(angle)*scatter,y:y-Math.cos(angle)*scatter,
+      width:31+noise(i+3,index)*10,angle:angle+(noise(i,index+92)-.5)*.7,id:steppingStones[color]});
+    length=0;
   }
-  const path=new Path2D(), edge=[...left,...right.reverse()];
-  path.moveTo(...edge[0]);
-  for (const point of edge.slice(1)) path.lineTo(...point);
-  path.closePath();
-  return path;
+  return stones;
 }
 
 function meadowAt(cx,cy) {
@@ -141,7 +141,7 @@ function meadowAt(cx,cy) {
       if (Math.floor(x/CHUNK)!==cx||Math.floor(y/CHUNK)!==cy||waterBody(x,y)!==null||isSand(tx,ty)||
           nearTrail(tx,ty,1.72)||localFeatures.some(([px,py])=>Math.hypot(px-tx,py-ty)<2.1)||
           buildings.some(({rect:[a,b,d,e]})=>tx>a-1.65&&tx<d+1.65&&ty>b-1.1&&ty<e+1.25)) continue;
-      const phase=noise(i,index+321), id=phase<.48?'island-cel-fern':phase<.69?'island-cel-seedheads':'island-cel-grass';
+      const phase=noise(i,index+321), id=phase<.32?'island-wind-grass':phase<.55?'island-mint-grass':phase<.76?'island-cel-seedheads':'island-cel-grass';
       blades.push({x,y,id,kind:'meadow',region:regionAt(x,y),w:45+noise(i,index+39)*46,phase:phase*6.28,flip:phase<.37});
     }
   }
@@ -163,12 +163,12 @@ function foliageAt(cx,cy) {
     if (nearMarker || buildings.some(({rect:[a,b,d,e]})=>x>a-1.1&&x<d+1.1&&y>b-.6&&y<e+1.1)) continue;
     const chance=noise(i+cx*73,cy*61), beach=isSand(x,y);
     const grove=Math.sin(x*.13+y*.41)+Math.cos(y*.19-x*.28);
-    if (beach && chance>.08 || !beach && grove<-.7 && chance>.3 || nearTrail(x,y,1.2)) continue;
+    if (beach && chance>.24 || !beach && grove<-.7 && chance>.3 || nearTrail(x,y,1.2)) continue;
     if (!beach && insideClearing(x,y) && chance>.27) continue;
     const region=regionAt(px,py);
     const wild=!beach&&jungleAt(x,y,region)&&!insideClearing(x,y)&&chance<.34;
-    const kind=wild?'understory':beach?(chance<.018?'crab':'rock'):chance<.63?'grass':chance<.90?'flower':'rock';
-    const choices=appearance[kind]??['shorecrab'], index=Math.floor(noise(py,i)*choices.length);
+    const kind=wild?'understory':beach?(chance<.024?'crab':chance<.10?'shell':chance<.18?'grass':'rock'):chance<.63?'grass':chance<.90?'flower':'rock';
+    const choices=beach&&kind==='grass'?['island-dune-grass']:kind==='shell'?['island-shore-shells']:appearance[kind]??['shorecrab'], index=Math.floor(noise(py,i)*choices.length);
     result.push({x:px,y:py,id:wild?'island-cel-leaves':choices[index],kind,region,
       w:wild?51+noise(i,py)*51:12+noise(i,py)*24,phase:b*6.28,flip:a>.5});
   }
@@ -179,6 +179,7 @@ export class IslandTerrain {
   constructor(art) {
     this.art=art;
     this.cache=new Map();
+    this.geometryCache=new Map();
     this.land=pathFor(outline);
     this.regions=regions.map(({shape})=>pathFor(shape));
     this.shore=sand.map(shape=>pathFor(shape,true,150));
@@ -188,7 +189,18 @@ export class IslandTerrain {
         return [x+Math.cos(angle)*rx*edge,y+Math.sin(angle)*ry*edge];
       }),true,14));
     this.waters=waters.map(({shape})=>pathFor(shape));
-    this.trails=trails.map(trailSurface);
+    this.stones=new Map();
+    for (const stone of trails.flatMap(trailStones)) {
+      const near=this.stones.get(Math.floor(stone.x/CHUNK)+','+Math.floor(stone.y/CHUNK))??[];
+      if (near.some(other=>Math.hypot(other.x-stone.x,other.y-stone.y)<29)) continue;
+      for (let row=Math.floor((stone.y-29)/CHUNK);row<=Math.floor((stone.y+29)/CHUNK);row++) {
+        for (let col=Math.floor((stone.x-29)/CHUNK);col<=Math.floor((stone.x+29)/CHUNK);col++) {
+          const key=col+','+row;
+          if (!this.stones.has(key)) this.stones.set(key,[]);
+          this.stones.get(key).push(stone);
+        }
+      }
+    }
   }
   prepare(view) {
     const {x,y,width,height}=view, tiles=[];
@@ -199,6 +211,33 @@ export class IslandTerrain {
     }
     return tiles;
   }
+  geometry(col,row) {
+    const key=col+','+row;
+    if (this.geometryCache.has(key)) return this.geometryCache.get(key);
+    const entries=foliageAt(col,row);
+    entries.solids=entries.plants.filter(p=>p.kind==='tree'||p.kind==='rock'&&p.w>27);
+    this.geometryCache.set(key,entries);
+    if (this.geometryCache.size>64) this.geometryCache.delete(this.geometryCache.keys().next().value);
+    return entries;
+  }
+  nearbyObstacles(x,y,reach) {
+    const solids=[];
+    for (let row=Math.floor((y-reach)/CHUNK);row<=Math.floor((y+reach)/CHUNK);row++) {
+      for (let col=Math.floor((x-reach)/CHUNK);col<=Math.floor((x+reach)/CHUNK);col++) {
+        for (const p of this.geometry(col,row).solids) if (Math.hypot(x-p.x,y-p.y)<reach) solids.push(p);
+      }
+    }
+    return solids;
+  }
+  blocks(x,y,chopped,vehicle=false,from) {
+    return this.nearbyObstacles(x,y,46).some(p=>{
+      const stump=chopped[treeKey(p)]===3;
+      const r=p.kind==='tree'?(stump?11:14+p.w*.065):p.w*.34+3;
+      const reach=r+(vehicle?10:5);
+      const next=falloff(x,y,p,reach);
+      return next<1&&(!from||next<falloff(from.x,from.y,p,reach));
+    });
+  }
   chunk(col,row) {
     const key=col+','+row, cached=this.cache.get(key);
     if (cached) {
@@ -208,7 +247,7 @@ export class IslandTerrain {
     const x=col*CHUNK,y=row*CHUNK;
     const image=document.createElement('canvas');
     image.width=image.height=CHUNK;
-    const c=image.getContext('2d'), entries=foliageAt(col,row);
+    const c=image.getContext('2d'), entries=this.geometry(col,row);
     c.translate(-x,-y);
     c.fillStyle='#386db6';c.fillRect(x,y,CHUNK,CHUNK);
     for (const [w,color] of [[78,'#4a9ed7'],[49,'#61c8de'],[23,'#88e1e2'],[7,'#d5fff1']]) {
@@ -246,19 +285,18 @@ export class IslandTerrain {
       }
     }
     for (const path of this.shore) {
-      paint(c,path,'#f4d29c',21,'#ccbf7973');
+      paint(c,path,'#f4d7a3',25,'#cbad7768');
     }
     for (let i=0;i<145;i++) {
       const px=x+noise(i,col*73+23)*CHUNK,py=y+noise(i,row*59+17)*CHUNK;
       oval(c,px,py,1.1+noise(i,row+col)*1.8,.8,
         isSand(px/TILE,py/TILE)?(i%2?'#ba9c6563':'#fff0bf'):(i%2?'#598e483b':'#faffba69'));
     }
-    c.lineJoin='round';
-    for (const path of [...this.trails,...this.yards]) paint(c,path,'#dcb176',4,'#b4946230');
-    for (const shore of this.shore) {
-      c.save();c.clip(shore);
-      c.globalAlpha=.83;
-      for (const path of this.trails) paint(c,path,'#efc48c');
+    for (const path of this.yards) paint(c,path,'#d9c38a',2,'#bca37145');
+    for (const stone of this.stones.get(key)??[]) {
+      const art=this.art.get(stone.id), height=stone.width*art.height/art.width;
+      c.save();c.translate(stone.x,stone.y);c.rotate(stone.angle);
+      c.drawImage(art,-stone.width/2,-height/2,stone.width,height);
       c.restore();
     }
     for (const [index,path] of this.waters.entries()) {
