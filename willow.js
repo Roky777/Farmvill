@@ -1,5 +1,5 @@
-import {Willowbank} from './src/willow/main.js?v=49ed300c7c33';
-import {IslandGame} from './src/willow/island-main.js?v=49ed300c7c33';
+import {Willowbank} from './src/willow/main.js?v=70c80c62a892';
+import {IslandGame} from './src/willow/island-main.js?v=70c80c62a892';
 
 const campaign=new URLSearchParams(location.search).has('campaign');
 const game=campaign?new Willowbank():new IslandGame();

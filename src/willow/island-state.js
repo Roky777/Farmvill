@@ -1,10 +1,10 @@
-import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=49ed300c7c33';
-import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=49ed300c7c33';
-import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=49ed300c7c33';
-import {aimCast,closeToSchool} from './island-angling.js?v=49ed300c7c33';
-import {requestStatus,requests} from './island-requests.js?v=49ed300c7c33';
-import {TILE} from './content.js?v=49ed300c7c33';
-import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=49ed300c7c33';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=70c80c62a892';
+import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=70c80c62a892';
+import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=70c80c62a892';
+import {aimCast,closeToSchool} from './island-angling.js?v=70c80c62a892';
+import {requestStatus,requests} from './island-requests.js?v=70c80c62a892';
+import {TILE} from './content.js?v=70c80c62a892';
+import {markerById, canInteract, start, walkable, openRegion, MAP_REVISION} from './island-map.js?v=70c80c62a892';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -129,6 +129,10 @@ export function readIsland(storage) {
 }
 export const phase=(s,id)=>!s.beds[id]?'empty':s.beds[id].ready===null?'dry':s.age<s.beds[id].ready?'growing':'ready';
 const amount=(s,id)=>s.bag[id]??0;
+export function bedSeed(s,bed,manual=false) {
+  const preferred=manual?s.seed:bed.crop??s.seed;
+  return [preferred,bed.crop,s.seed,...Object.keys(crops)].find(id=>id&&amount(s,id+'Seed'))??preferred;
+}
 const space=(s,id,n=1)=>amount(s,id)+n<=99 && (amount(s,id)>0 || Object.keys(s.bag).length<12);
 function change(s,id,n) {
   const total=amount(s,id)+n;
@@ -157,17 +161,19 @@ export function sleep(s,fainted=false) {
   s.room={...cabinStart};
   return ok(fainted?'A fresh morning. You have half energy.':'A fresh morning!','quest');
 }
-export function toggleTractor(s) {
-  if (inCabin(s)) return no('The tractor is outside.');
+export function returnToBed(s) {
+  if (s.wake || s.energy>0&&s.time<BEDTIME) return no('Come back at dusk to sleep.');
+  return sleep(s);
+}
+export function toggleTractor(s,canStep=walkable) {
+  if (inCabin(s) || s.afloat) return no('The tractor is on the island.');
   if (s.tractor.riding) {
-    s.tractor={...s.player,riding:false};
     const {x,y}=s.player;
-    for (const [dx,dy] of [[-32,0],[32,0],[0,26],[0,-26]]) {
-      if ([.5,1].every(step=>walkable(x+dx*step,y+dy*step,s.flags))) {
-        s.player={...s.player,x:x+dx,y:y+dy};
-        break;
-      }
-    }
+    const exit=[[-32,0],[32,0],[0,26],[0,-26]].find(([dx,dy])=>
+      [.25,.5,.75,1].every(step=>canStep(x+dx*step,y+dy*step,s.flags)));
+    if (!exit) return no('Drive to a clear spot to hop off.');
+    s.tractor={...s.player,riding:false};
+    s.player={...s.player,x:x+exit[0],y:y+exit[1]};
     return ok('Tractor parked.','confirm');
   }
   if (!nearTractor(s.player,s.tractor,s.flags)) return no('Walk a little closer to the tractor.');
@@ -183,7 +189,7 @@ export function enterCabin(s) {
 }
 export function restInCabin(s) {
   if (!inCabin(s)||s.wake) return no('Go to your bed to rest.');
-  if (s.time>=BEDTIME || s.energy===0) return sleep(s);
+  if (s.time>=BEDTIME || s.energy===0) return returnToBed(s);
   if (s.energy>=100 || s.napDay===s.day) return no('Come back at dusk to sleep.');
   s.napDay=s.day;
   const rest=Math.min(HOUR,BEDTIME-s.time);
@@ -338,7 +344,7 @@ export function interact(s,id,crop) {
   if (m.type==='plot') {
     const current=phase(s,id);
     if (current==='empty') {
-      const chosen=crop??m.crop??s.seed;
+      const chosen=crop??bedSeed(s,m);
       if (!Object.hasOwn(crops,chosen) || !amount(s,chosen+'Seed')) return no('Choose seeds from your bag.');
       change(s,chosen+'Seed',-1);
       s.beds[id]={crop:chosen,ready:null};

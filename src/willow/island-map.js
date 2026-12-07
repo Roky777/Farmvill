@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=49ed300c7c33';
+import {center, TILE} from './content.js?v=70c80c62a892';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -156,18 +156,39 @@ function roundedBank(points) {
 
 export const landBank=roundedBank(outline);
 export const inlandBanks=waters.map(({shape})=>roundedBank(shape));
-const inlandBounds=waters.map(({shape})=>{
-  const xs=shape.map(([x])=>x),ys=shape.map(([,y])=>y);
-  return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
-});
+// Keep only the edges that can cross the query row. Water is checked by movement,
+// pathfinding, casting and the renderer, so avoid scanning whole rounded banks.
+const bankRow=y=>Math.floor(y/8);
+function indexBank(points) {
+  const rows=new Map();
+  for (let i=0;i<points.length;i++) {
+    const [ax,ay]=points[i], [bx,by]=points[(i+1)%points.length];
+    if (ay===by) continue;
+    const edge={ax,ay,by,slope:(bx-ax)/(by-ay)};
+    for (let row=bankRow(Math.min(ay,by));row<=bankRow(Math.max(ay,by));row++) {
+      if (!rows.has(row)) rows.set(row,[]);
+      rows.get(row).push(edge);
+    }
+  }
+  return rows;
+}
+function insideBank(x,y,bank) {
+  let inside=false;
+  for (const {ax,ay,by,slope} of bank.get(bankRow(y))??[]) {
+    if ((ay>y)!==(by>y) && x<slope*(y-ay)+ax) inside=!inside;
+  }
+  return inside;
+}
+const landEdges=indexBank(landBank);
+const inlandEdges=inlandBanks.map(indexBank);
 export const fishingDecks=[
   [jetty[0]-.61,jetty[1]-.88,jetty[2]+.61,jetty[3]+.48],
   [crossing[0],crossing[1]-.25,crossing[2],crossing[3]+.5],
 ];
 export function waterBody(x,y) {
   const tx=x/TILE,ty=y/TILE;
-  if (!contains(tx,ty,landBank)) return -1;
-  const index=inlandBanks.findIndex((bank,i)=>insideRect(tx,ty,inlandBounds[i])&&contains(tx,ty,bank));
+  if (!insideBank(tx,ty,landEdges)) return -1;
+  const index=inlandEdges.findIndex(bank=>insideBank(tx,ty,bank));
   return index<0?null:index;
 }
 export function fishingWaterBody(x,y) {
@@ -185,10 +206,11 @@ export function openRegion(flags) {
 const insideRect=(x,y,[a,b,c,d])=>x>=a&&x<=c&&y>=b&&y<=d;
 export function walkable(x,y,flags) {
   return [-6,6].every(dx=>[-5,5].every(dy=>{
-    const tx=(x+dx)/TILE, ty=(y+dy)/TILE;
-    const region=regionAt(x+dx,y+dy);
-    if (region<0 || region>openRegion(flags) || !contains(tx,ty,outline)) return false;
-    if (isWater(tx,ty) && !insideRect(tx,ty,crossing) && !insideRect(tx,ty,jetty)) return false;
+    const px=x+dx, py=y+dy, tx=px/TILE, ty=py/TILE;
+    const region=regionAt(px,py);
+    if (region<0 || region>openRegion(flags)) return false;
+    const body=waterBody(px,py);
+    if (body===-1 || body!==null&&!insideRect(tx,ty,crossing)&&!insideRect(tx,ty,jetty)) return false;
     return !buildings.some(({rect:[l,t,r,base]})=>tx>=l && tx<=r && ty>=t && ty<=base);
   }));
 }

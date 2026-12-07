@@ -38,7 +38,13 @@ export class Sound {
   }
   setMuted(muted,settings,map) {
     this.muted=muted;
-    if (muted) this.rain?.pause();
+    if (muted) {
+      this.fadeToken++;
+      for (const track of this.music) { track.pause();track.volume=0; }
+      for (const effect of Object.values(this.effects)) effect.pause();
+      this.rain?.pause();
+      return;
+    }
     this.sync(settings,map,true);
   }
   sync(settings,map,force=false) {
@@ -78,9 +84,10 @@ export class Sound {
       this.rain.loop=true;
     }
     this.rain.volume=gain;
-    if (this.rain.paused&&!this.rainStarting) {
+    if (this.rain.paused&&!this.rainStarting&&performance.now()>=(this.rainRetryAt??0)) {
       this.rainStarting=true;
-      this.rain.play().then(()=>{this.rainStarting=false;}).catch(()=>{});
+      this.rain.play().catch(()=>{this.rainRetryAt=performance.now()+1000;})
+        .finally(()=>{this.rainStarting=false;});
     }
   }
   play(id,settings) {

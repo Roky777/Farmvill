@@ -2,10 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {statSync} from 'node:fs';
 import {artFile} from '../src/willow/art.js';
+import {Sound} from '../src/willow/audio.js';
 import {islandArt} from '../src/willow/island-render.js';
 import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration,farmerPoint,toolTip,toolContact} from '../src/willow/island-farmer.js';
-import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,waterBody,fishingWaterBody,trails,WALK_SPEED} from '../src/willow/island-map.js';
-import {SAVE,HOUR,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat} from '../src/willow/island-state.js';
+import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,waterBody,fishingWaterBody,trails,WALK_SPEED,landBank,inlandBanks} from '../src/willow/island-map.js';
+import {SAVE,HOUR,BEDTIME,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat,bedSeed,returnToBed} from '../src/willow/island-state.js';
 
 import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from '../src/willow/island-angling.js';
 import {requestStatus} from '../src/willow/island-requests.js';
@@ -195,6 +196,45 @@ test('loading an earlier island save relocates the farmer and preserves progress
   assert.equal(loaded.coins,19);
 });
 
+test('the rounded shore lookup matches the rendered land and pond polygons',()=>{
+  for (const [i,bank] of [landBank,...inlandBanks].entries()) {
+    for (let j=0;j<bank.length;j+=3) {
+      const [x,y]=bank[j];
+      for (const [dx,dy] of [[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2]]) {
+        const px=x+dx,py=y+dy;
+        const inland=inlandBanks.findIndex(shape=>contains(px,py,shape));
+        const expected=contains(px,py,landBank)?inland<0?null:inland:-1;
+        assert.equal(waterBody(px*32,py*32),expected,[i,x,y,dx,dy].join(','));
+      }
+    }
+  }
+});
+
+test('the first bed can suggest and plant a seed the player actually has',()=>{
+  const s=island();
+  at(s,'wheat-bed');
+  s.bag.carrotSeed=1;
+  assert.equal(bedSeed(s,markerById['wheat-bed'],true),'carrot');
+  assert.ok(interact(s,'wheat-bed').ok);
+  assert.equal(s.beds['wheat-bed'].crop,'carrot');
+  assert.equal(s.bag.carrotSeed,undefined);
+});
+
+test('returning to bed is available at night or zero energy and preserves the island',()=>{
+  const s=island();
+  s.coins=12;s.bag.carrot=2;
+  assert.equal(returnToBed(s).ok,false);
+  s.time=BEDTIME;
+  assert.ok(returnToBed(s).ok);
+  assert.equal(s.day,2);
+  assert.equal(s.energy,100);
+  assert.equal(s.coins,12);
+  assert.deepEqual(s.bag,{carrot:2});
+  assert.equal(returnToBed(s).ok,false);
+  s.wake=false;s.energy=0;
+  assert.ok(returnToBed(s).ok);
+});
+
 test('tap navigation goes around the cabin and never sends the farmer into the pond',()=>{
   const garden=markerById['wheat-bed'], flags={};
   const route=walkTo(start,garden,flags);
@@ -224,6 +264,30 @@ test('the first scene has every required PNG and stays within its 5 MB image bud
   const folder=new URL('../assets/willow/',import.meta.url);
   const bytes=islandArt.reduce((size,id)=>size+statSync(new URL(artFile(id)+'.png',folder)).size,0);
   assert.ok(bytes<5_000_000,'Opening PNG bytes: '+bytes);
+});
+
+test('backgrounding pauses audio immediately and an interrupted rain start can retry',async()=>{
+  const sound=new Sound({layered:true});
+  const makeTrack=()=>({paused:false,volume:.4,pause(){this.paused=true;}});
+  sound.music=[makeTrack()];sound.effects={step:makeTrack()};
+  const rain=sound.rain=makeTrack();
+  const settings=newIsland().settings;
+  sound.setMuted(true,settings,'shore');
+  assert.ok([sound.music[0],sound.effects.step,rain].every(track=>track.paused));
+  assert.equal(sound.music[0].volume,0);
+
+  sound.started=true;sound.muted=false;
+  rain.play=()=>Promise.reject(Error('interrupted'));
+  sound.weather(1,settings);
+  assert.equal(sound.rainStarting,true);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sound.rainStarting,false);
+
+  let resumed=false;
+  sound.rainRetryAt=0;
+  rain.play=()=>{resumed=true;return Promise.resolve();};
+  sound.weather(1,settings);
+  assert.equal(resumed,true);
 });
 
 test('farmer playback uses eight stride frames across the cardinal and diagonal headings',()=>{
@@ -541,6 +605,20 @@ test('the tractor stays on land and uses the open river crossing',()=>{
     assert.match(pose.riderId,/^island-tractor-rider-/);
     assert.ok(pose.rider.every(Number.isFinite));
   }
+});
+
+test('dismounting skips blocked exits and leaves the tractor riding if they are all blocked',()=>{
+  const s=island();
+  const {x,y}=tractorHome;
+  s.player={x,y,facing:'east'};
+  assert.ok(toggleTractor(s).ok);
+  assert.equal(toggleTractor(s,()=>false).ok,false);
+  assert.equal(s.tractor.riding,true);
+  assert.deepEqual({x:s.player.x,y:s.player.y},{x,y});
+  assert.ok(toggleTractor(s,(px,py)=>px>x&&py===y).ok);
+  assert.equal(s.tractor.riding,false);
+  assert.equal(s.player.x,x+32);
+  assert.equal(s.tractor.x,x);
 });
 
 test('tractor wheels turn in proportion to distance and wheel size',()=>{
