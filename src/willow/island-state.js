@@ -1,12 +1,12 @@
-import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=cd7dcbc90a13';
-import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=cd7dcbc90a13';
-import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=cd7dcbc90a13';
-import {aimCast,closeToSchool} from './island-angling.js?v=cd7dcbc90a13';
-import {requestStatus,requests} from './island-requests.js?v=cd7dcbc90a13';
-import {TILE} from './content.js?v=cd7dcbc90a13';
-import {rainSoaks,rainStarts} from './island-weather.js?v=cd7dcbc90a13';
-import {islandMissions} from './island-missions.js?v=cd7dcbc90a13';
-import {markers,markerById,available,canInteract,start,walkable,openRegion,MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId,retiredPlots,overlapsLegacyPlot} from './island-map.js?v=cd7dcbc90a13';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=8103868da91b';
+import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=8103868da91b';
+import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=8103868da91b';
+import {aimCast,closeToSchool} from './island-angling.js?v=8103868da91b';
+import {requestStatus,requests} from './island-requests.js?v=8103868da91b';
+import {TILE} from './content.js?v=8103868da91b';
+import {rainSoaks,rainStarts} from './island-weather.js?v=8103868da91b';
+import {islandMissions} from './island-missions.js?v=8103868da91b';
+import {markers,markerById,available,canInteract,start,walkable,openRegion,MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId,retiredPlots,overlapsLegacyPlot} from './island-map.js?v=8103868da91b';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -57,8 +57,8 @@ export function fishingPoint(marker,depth) {
 }
 
 export const cropRegion={wheat:0,carrot:0,strawberry:1,pumpkin:2,seaBean:3};
-export const tools=['seed','can','rod','axe'];
-export const toolKit=[...tools,'hoe','shears'];
+export const tools=['seed','can','rod','axe','hoe'];
+export const toolKit=[...tools,'shears'];
 export function newIsland() {
   return {version:1,mapRevision:MAP_REVISION,wake:true,indoors:false,room:{...cabinStart},chest:{},napDay:0,windowOpen:true,tractor:{...tractorHome},player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
     bag:{},seedsGiven:false,beds:{},fields:{},farm:{},wetSoil:{},groundCleared:{},grown:{},flags:{},catches:{},buckets:{},berries:{},deepCatches:{},decor:{},basket:null,boat:false,request:0,fieldCatches:{},records:{},gear:{},bait:null,afloat:false,expedition:0,boatName:'Sea Daisy',treeCuts:{},logDrops:{},taught:{},shells:{},
@@ -93,8 +93,8 @@ export function readIsland(storage) {
         (s.boat!==undefined && (typeof s.boat!=='boolean' || s.boat&&!s.flags['shell-path'])) ||
         !record(s.berries,(id,n)=>markerById[id]?.type==='berry'&&nonnegative(n)) ||
         !integer(s.breadDay) || !Object.hasOwn(crops,s.seed) ||
-        !Array.isArray(s.tools) || s.tools.length!==tools.length ||
-        new Set(s.tools).size!==tools.length ||
+        !Array.isArray(s.tools) || ![tools.length-1,tools.length].includes(s.tools.length) ||
+        new Set(s.tools).size!==s.tools.length ||
         !s.tools.every(tool=>toolKit.includes(tool)) ||
         !s.settings || !['music','effects'].every(id=>nonnegative(s.settings[id])&&s.settings[id]<=1) ||
         !['reduced','assist'].every(id=>typeof s.settings[id]==='boolean')) return newIsland();
@@ -103,6 +103,9 @@ export function readIsland(storage) {
     if (typeof s.farmLessonDone!=='boolean') {
       s.farmLessonDone=s.seedsGiven||s.watered||s.sold;
       if (s.tools.includes('shears')&&!s.tools.includes('axe')) s.tools=s.tools.map(tool=>tool==='shears'?'axe':tool);
+    }
+    if (s.tools.length<tools.length) {
+      s.tools.push(['hoe','shears',...toolKit].find(tool=>!s.tools.includes(tool)));
     }
     if (!record(s.treeCuts,(id,n)=>/^\d{1,5},\d{1,5}$/.test(id)&&[1,2,3].includes(n))) s.treeCuts={};
     if (!record(s.logDrops,(id,n)=>s.treeCuts[id]===3&&n===2)) s.logDrops={};

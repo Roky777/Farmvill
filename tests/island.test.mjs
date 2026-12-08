@@ -28,6 +28,17 @@ import {workFarm,hoeAction,clearFarmGround,plotAction,collectLogs,sleep,farmLess
 
 const island=()=>({...newIsland(),wake:false});
 const legacyIsland=()=>({...island(),legacyFarm:{'wheat-bed':true,'carrot-bed':true}});
+
+test('the fifth tool slot fills in without moving tools in a four-slot save',()=>{
+  const s=island(), storage={getItem:()=>JSON.stringify(s)};
+  assert.deepEqual(s.tools,['seed','can','rod','axe','hoe']);
+  s.tools=['axe','rod','can','seed'];
+  assert.deepEqual(readIsland(storage).tools,['axe','rod','can','seed','hoe']);
+  s.tools=['hoe','can','seed','rod'];
+  assert.deepEqual(readIsland(storage).tools,['hoe','can','seed','rod','shears']);
+  s.tools.push('axe');
+  assert.deepEqual(readIsland(storage).tools,s.tools);
+});
 const at=(s,id)=>Object.assign(s.player,{x:markerById[id].x,y:markerById[id].y});
 
 test('optional island missions pay once and keep their rewards across saves',()=>{
@@ -251,7 +262,7 @@ test('every expansion field waits for the tree and grass, then accepts a seed',(
 
 test('a player can clear, till, plant, harvest and rearrange a saved custom farm',()=>{
   const s=island();
-  s.tools[3]='hoe';
+  [s.tools[3],s.tools[4]]=[s.tools[4],s.tools[3]];
   const wild=farmCells.find(cell=>cell.id!==tutorialFarmId&&cell.wild&&farmGround(cell,s.flags));
   const plain=farmCells.find(cell=>!cell.wild&&farmGround(cell,s.flags));
   for (const cell of [wild,plain]) assert.equal(farmTile(cell.x,cell.y),cell);
