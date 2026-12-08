@@ -1,12 +1,12 @@
-import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=8103868da91b';
-import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=8103868da91b';
-import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=8103868da91b';
-import {aimCast,closeToSchool} from './island-angling.js?v=8103868da91b';
-import {requestStatus,requests} from './island-requests.js?v=8103868da91b';
-import {TILE} from './content.js?v=8103868da91b';
-import {rainSoaks,rainStarts} from './island-weather.js?v=8103868da91b';
-import {islandMissions} from './island-missions.js?v=8103868da91b';
-import {markers,markerById,available,canInteract,start,walkable,openRegion,MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId,retiredPlots,overlapsLegacyPlot} from './island-map.js?v=8103868da91b';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=5a0d9271967d';
+import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=5a0d9271967d';
+import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=5a0d9271967d';
+import {aimCast,closeToSchool} from './island-angling.js?v=5a0d9271967d';
+import {requestStatus,requests} from './island-requests.js?v=5a0d9271967d';
+import {TILE} from './content.js?v=5a0d9271967d';
+import {rainSoaks,rainStarts} from './island-weather.js?v=5a0d9271967d';
+import {islandMissions} from './island-missions.js?v=5a0d9271967d';
+import {markers,markerById,available,canInteract,start,walkable,openRegion,MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId,retiredPlots,overlapsLegacyPlot} from './island-map.js?v=5a0d9271967d';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -141,6 +141,7 @@ export function readIsland(storage) {
     s.boatName=typeof s.boatName==='string'?s.boatName.trim().slice(0,18)||'Sea Daisy':'Sea Daisy';
     s.afloat=s.afloat===true&&s.boat&&s.gear.rig&&!inCabin(s);
     if (typeof s.seedsGiven!=='boolean') s.seedsGiven=true;
+    syncFarmLesson(s);
     const validPosition=s.afloat?boatWalkable(s.player.x,s.player.y):walkable(s.player.x,s.player.y,s.flags);
     if (s.mapRevision!==MAP_REVISION || !validPosition || !facings.includes(s.player.facing)) {
       s.player=s.afloat?{...offshore}:{...start,facing:'south'};
@@ -162,21 +163,30 @@ export function fieldWork(s,id) {
   if (!tree||s.fields[id]) return null;
   return s.treeCuts[tree.key]===3?'grass':'tree';
 }
-export function hoeAction(s,cell) {
+export function hoeAction(s,cell,tool) {
   if (s.farm[cell.id]==='tilled') return s.beds[cell.id]?null:'Flatten bed';
-  return !s.farm[cell.id]&&(cell.wild||farmLesson(s)==='grass')?'Clear grass':'Till soil';
+  return !s.farm[cell.id]&&(cell.wild||farmLesson(s)==='grass'||tool==='shears'&&farmLesson(s))?'Clear grass':'Till soil';
 }
-export function farmLesson(s) {
+export function farmLesson(s,id=s.lessonPlot) {
   if (!s.seedsGiven||s.farmLessonDone) return null;
-  if (!s.lessonPlot) return 'grass';
-  if (s.farm[s.lessonPlot]!=='tilled') return 'till';
-  return s.beds[s.lessonPlot]?'water':'sow';
+  if (!id||!s.farm[id]) return 'grass';
+  if (s.farm[id]!=='tilled') return 'till';
+  return s.beds[id]?.ready===null?'water':'sow';
+}
+export function syncFarmLesson(s) {
+  if (!farmLesson(s)) return;
+  if (s.watered) { s.farmLessonDone=true;return; }
+  const dry=Object.keys(s.beds).find(id=>s.beds[id].ready===null&&s.farm[id]==='tilled');
+  if (dry) s.lessonPlot=dry;
+  else if (s.lessonPlot&&s.farm[s.lessonPlot]!=='tilled') {
+    s.lessonPlot=Object.keys(s.farm).find(id=>s.farm[id]==='tilled')??s.lessonPlot;
+  }
 }
 export function workFarm(s,id,blocked=false,{expected,tool='hoe'}={}) {
   const cell=farmCell(id);
   if (inCabin(s)||s.afloat||s.tractor.riding||s.time>=MIDNIGHT||!farmGround(cell,s.flags)||
       !canInteract(s.player,cell,s.flags)||overlapsLegacyPlot(cell,s.legacyFarm)) return no('Step closer to open farm ground.');
-  const action=hoeAction(s,cell);
+  const action=hoeAction(s,cell,tool);
   if (!action) return no('A crop is growing here.');
   if (expected && action!==expected) return no('Choose a different square.');
   if (tool!==(action==='Clear grass'?'shears':'hoe')) return no(action==='Clear grass'?'Cut the grass with shears first.':'Use the hoe to till.');
@@ -187,7 +197,7 @@ export function workFarm(s,id,blocked=false,{expected,tool='hoe'}={}) {
     return ok('Bed flattened.','till');
   }
   if (!spendEnergy(s,1)) return tired();
-  if (action==='Clear grass'&&farmLesson(s)==='grass') s.lessonPlot=id;
+  if (farmLesson(s)&&!s.beds[s.lessonPlot]) s.lessonPlot=id;
   s.farm[id]=action==='Clear grass'?'cleared':'tilled';
   if (s.farm[id]==='tilled'&&(id!==s.lessonPlot||s.farmLessonDone)&&rainSoaks(s.day,s.time)) s.wetSoil[id]=true;
   return action==='Clear grass'?ok('Grass cleared. Till the soil next.','clear'):ok('Ready to sow.','till');
@@ -289,7 +299,7 @@ export function restInCabin(s) {
   return ok('Rested. +'+Math.round(gained)+' energy.','quest');
 }
 export function canRecoverSeeds(s) {
-  return !s.coins&&!Object.keys(s.beds).length&&['wheatSeed','carrotSeed'].every(id=>!s.bag[id]&&!s.chest?.[id]);
+  return s.coins<crops.wheat.cost&&!Object.keys(s.beds).length&&['wheatSeed','carrotSeed'].every(id=>!s.bag[id]&&!s.chest?.[id]);
 }
 export function recoverSeeds(s) {
   if (!canRecoverSeeds(s)) return no('Mira has more seed packets.');
@@ -417,9 +427,12 @@ export function collectLogs(s,tree) {
 function startGrowth(s,bed,age=s.age,id) {
   bed.start=age;
   const {first,ms}=crops[bed.crop];
-  const lesson=id===s.lessonPlot&&!s.farmLessonDone;
+  const lesson=!!farmLesson(s)&&s.farm[id]==='tilled';
   bed.ready=age+(lesson?35_000:!s.grown[bed.crop]&&first||ms);
-  if (lesson) s.farmLessonDone=true;
+  if (lesson) {
+    s.lessonPlot=id;
+    s.farmLessonDone=true;
+  }
   s.grown[bed.crop]=true;
   s.watered=true;
 }
@@ -494,6 +507,7 @@ export function interact(s,id,crop,expected) {
       if (!Object.hasOwn(crops,chosen) || !amount(s,chosen+'Seed')) return no('Choose seeds from your bag.');
       change(s,chosen+'Seed',-1);
       s.beds[id]={crop:chosen,ready:null};
+      if (farmLesson(s)&&s.farm[id]==='tilled') s.lessonPlot=id;
       if (s.wetSoil[id]||(id!==s.lessonPlot||s.farmLessonDone)&&rainSoaks(s.day,s.time)) {
         startGrowth(s,s.beds[id],s.age,id);
         delete s.wetSoil[id];

@@ -336,6 +336,27 @@ test('new islands have no free beds at the old garden and older active crops rem
   assert.equal(loaded.legacyFarm['carrot-bed'],undefined);
 });
 
+test('the tutorial follows a different planted bed and repairs an older stuck guide on reload',()=>{
+  const s=island();
+  at(s,'seed-basket');
+  assert.ok(interact(s,'seed-basket').ok);
+  const [original,next]=farmCells.filter(cell=>farmGround(cell,s.flags));
+  s.farm[original.id]='tilled';
+  s.farm[next.id]='tilled';
+  s.lessonPlot=original.id;
+  Object.assign(s.player,{x:next.x,y:next.y});
+  assert.equal(farmLesson(s,next.id),'sow');
+  assert.ok(interact(s,next.id,'wheat').ok);
+  assert.equal(s.lessonPlot,next.id);
+  assert.equal(farmLesson(s),'water');
+  s.lessonPlot=original.id;
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(loaded.lessonPlot,next.id);
+  assert.ok(interact(loaded,next.id).ok);
+  assert.equal(farmLesson(loaded),null);
+  assert.equal(phase(loaded,next.id),'growing');
+});
+
 test('custom farms can be made beyond the old farm areas without opening beaches or footpaths',()=>{
   const s=island();
   const view={x:3050,y:8900,width:800,height:440};
