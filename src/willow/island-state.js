@@ -1,12 +1,12 @@
-import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=cf5ae656b274';
-import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=cf5ae656b274';
-import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=cf5ae656b274';
-import {aimCast,closeToSchool} from './island-angling.js?v=cf5ae656b274';
-import {requestStatus,requests} from './island-requests.js?v=cf5ae656b274';
-import {TILE} from './content.js?v=cf5ae656b274';
-import {rainSoaks,rainStarts} from './island-weather.js?v=cf5ae656b274';
-import {islandMissions} from './island-missions.js?v=cf5ae656b274';
-import {markers,markerById,available,canInteract,start,walkable,openRegion,MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId,retiredPlots,overlapsLegacyPlot} from './island-map.js?v=cf5ae656b274';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=a053d5d286a6';
+import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=a053d5d286a6';
+import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=a053d5d286a6';
+import {aimCast,closeToSchool} from './island-angling.js?v=a053d5d286a6';
+import {requestStatus,requests} from './island-requests.js?v=a053d5d286a6';
+import {TILE} from './content.js?v=a053d5d286a6';
+import {rainSoaks,rainStarts} from './island-weather.js?v=a053d5d286a6';
+import {islandMissions} from './island-missions.js?v=a053d5d286a6';
+import {markers,markerById,available,canInteract,start,walkable,openRegion,MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId,retiredPlots,overlapsLegacyPlot} from './island-map.js?v=a053d5d286a6';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';

@@ -157,3 +157,19 @@ The built-in ImageGen tool produced the cove illustration, wooden title sign, an
 **Play button** (`island-launch-play.png`)
 
 > Use case: ui-mockup. Single transparent PNG primary Play button for a warm hand-painted 2D children's cozy island farming game. One softly rounded square tall chunky persimmon orange enamel button, playful depth and tactile bevel, honeyed light along upper-left rounded edge, strong dark warm brown thin cartoon outline, coral-orange to golden ochre, a centered large simple cream right-facing play triangle with softly rounded corners, a small pair of glints on the surface. Slightly exaggerated cozy storybook cartoon, face straight toward camera with no perspective skew, as a carefully painted sprite. Clean outside alpha, only the one button, zero letters, no separate artifacts, fills square canvas with a narrow margin.
+
+## In-game controls
+
+The built-in ImageGen tool produced two transparent button faces and a folded map icon. The interface scales the painted faces behind live button labels.
+
+**Main action, `island-ui-button-honey.png`**
+
+> Use case: ui-mockup. One transparent PNG game UI button background, no icon and no text. An original polished hand-painted 2D storybook island farming game button, landscape approximately 2.7:1 with mostly straight sides and smoothly rounded corners. Warm butter-gold sunlit glazed enamel face, small asymmetric inner specular highlights tucked high left, golden amber rim, a darker burnt honey raised bevel along the bottom eighth and dark warm umber outline. Leave the entire middle flat light gold and clean with delicate paint texture for dark text placed later. Straight-on subtle bevel, no oblique perspective. Very clean crisp silhouette and true alpha outside, little transparent padding. No drop shadow, no additional objects, no decorative illustration. This will be nine-sliced, so preserve consistent rim width along edges and keep each corner detail within one corner.
+
+**Menu buttons and tool tiles, `island-ui-button-shell.png`**
+
+> Use case: ui-mockup. One true transparent PNG button background for an original illustrated cozy island farming game, square softly rounded corners. A richly tactile warm cream parchment-ceramic tile face framed by a fine dark ocean-teal painted line and coastal sage green enamel rim, pale luminous warm edge along upper left, bottom edge dark ocean teal as subtle 3D lift. Hand-drawn friendly storybook art, minimal natural painted grain, restrained and refined. The empty face should be creamy ivory, warmly lit and free of markings for a large icon and small word later. Centered straight-on, narrow transparent margin, clean true alpha outside, no outside shadow, no text, no icons, one single tile filling the canvas. Preserve consistent rims on the edges for nine-slicing.
+
+**Map shortcut, `island-ui-folded-map.png`**
+
+> Use case: ui-mockup. Single clean transparent PNG inventory icon for a children's hand-painted 2D cozy island farming game. Small opened folded paper map with three readable panels, fat warm cream parchment, deep warm outlines, a mint island silhouette, rich ocean turquoise ink and one obvious little persimmon red pin showing the player's position; the map itself must instantly read as a folded map from a tiny 25px square. Friendly hand-painted game cel cartoon styling, simple large forms, similar in weight to a cartoon straw hat or mustard backpack icon, warm highlights. Front three-quarter view, mostly square, bold silhouette, all pixels outside the icon transparent, narrow margin, no background, no text, no letters, no extra objects.
