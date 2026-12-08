@@ -3,6 +3,7 @@ export const cabinStart={x:303,y:272,facing:'south'};
 export const cabinDoor={x:495,y:454,facing:'north'};
 export const cabinPillow={x:201,y:116};
 export const wakeDuration=1080;
+export const cabinFarmerScale=1.10;
 export const inCabin=s=>s.wake||s.indoors===true;
 
 export function cabinCamera(room,aspect) {
@@ -12,7 +13,7 @@ export function cabinCamera(room,aspect) {
   const centerX=Math.max(x-width*.33,Math.min(x+width*.33,500));
   const centerY=Math.max(y-height*.33,Math.min(y+height*.33,320));
   return {width,height,x:Math.max(0,Math.min(cabinView.width-width,centerX-width/2)),
-    y:Math.max(0,Math.min(cabinView.height-height,centerY-height/2))};
+    y:Math.max(0,Math.min(cabinView.height-height,centerY-height/2,y-150))};
 }
 export function morningCamera(room,aspect,progress) {
   const blend=progress*progress*(3-2*progress);
