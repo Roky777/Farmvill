@@ -1,4 +1,4 @@
-import {applyCommand, createFarm, repairLocation, validateFarm} from './game.js?v=5a0d9271967d';
+import {applyCommand, createFarm, repairLocation, validateFarm} from './game.js?v=fad05a1c2894';
 
 export const PRIMARY='willowbank.market.save';
 export const BACKUP=PRIMARY+'.backup';

@@ -1,21 +1,22 @@
-import {Renderer} from './render.js?v=5a0d9271967d';
-import {noise} from './scenery.js?v=5a0d9271967d';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=5a0d9271967d';
-import {TILE} from './content.js?v=5a0d9271967d';
+import {Renderer} from './render.js?v=fad05a1c2894';
+import {noise} from './scenery.js?v=fad05a1c2894';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=fad05a1c2894';
+import {TILE} from './content.js?v=fad05a1c2894';
 import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody,fieldSites,treeKey,
-  farmCell,visibleFarmCells,farmTile,farmGround,farmStep,tutorialFarmId} from './island-map.js?v=5a0d9271967d';
-import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=5a0d9271967d';
-import {breeze,brushBend} from './island-breeze.js?v=5a0d9271967d';
-import {islandWeather} from './island-weather.js?v=5a0d9271967d';
-import {slopeLight} from './island-biomes.js?v=5a0d9271967d';
-import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=5a0d9271967d';
-import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=5a0d9271967d';
-import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=5a0d9271967d';
-import {cabinView,cabinCamera,closeFixture,inCabin} from './island-cabin.js?v=5a0d9271967d';
-import {IslandWater} from './island-water.js?v=5a0d9271967d';
-import {goods,phase,HOUR,activityVisible,farmLesson} from './island-state.js?v=5a0d9271967d';
+  farmCell,visibleFarmCells,farmTile,farmGround,farmStep,tutorialFarmId} from './island-map.js?v=fad05a1c2894';
+import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=fad05a1c2894';
+import {breeze,brushBend} from './island-breeze.js?v=fad05a1c2894';
+import {islandWeather} from './island-weather.js?v=fad05a1c2894';
+import {slopeLight} from './island-biomes.js?v=fad05a1c2894';
+import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=fad05a1c2894';
+import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=fad05a1c2894';
+import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=fad05a1c2894';
+import {cabinView,cabinCamera,cabinStart,cabinPillow,morningCamera,wakeDuration,closeFixture,inCabin} from './island-cabin.js?v=fad05a1c2894';
+import {IslandWater} from './island-water.js?v=fad05a1c2894';
+import {goods,phase,HOUR,activityVisible,farmLesson} from './island-state.js?v=fad05a1c2894';
 
-const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
+const sceneArt=`island-room-morning island-farmer-sleeping island-farmer-bedside island-cabin-wake
+  island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
   island-farmer-field island-farmer-garden-tools island-farmer-fishing island-farmer-shears island-farmer-wheat
   island-farmer-hands island-cove-house island-cove-shop island-cove-boat
   island-cove-flowerbox island-tide-basket island-cove-chime island-cel-grass island-cel-leaves
@@ -46,7 +47,9 @@ export class IslandRenderer extends Renderer {
   drawIsland(app,time) {
     const {ctx:c}=this, {s,view,focus,cast}=app;
     const t=s.settings.reduced?0:time;
-    const camera=inCabin(s)?cabinCamera(s.room,app.aspect??16/9):view;
+    const aspect=app.aspect??16/9;
+    const camera=s.wake?morningCamera(s.room,aspect,(app.waking??0)/wakeDuration):
+      inCabin(s)?cabinCamera(s.room,aspect):view;
     const {width:w,height:h}=camera;
     c.setTransform(this.canvas.width/w,0,0,this.canvas.height/h,0,0);
     c.clearRect(0,0,w,h);
@@ -554,7 +557,7 @@ export class IslandRenderer extends Renderer {
   }
   drawCabin(app,time) {
     const {ctx:c}=this,{s}=app,{width:w,height:h}=cabinView;
-    c.drawImage(this.art.get('island-room-cutaway'),0,0,w,h);
+    c.drawImage(this.art.get('island-room-morning'),0,0,w,h);
     if (s.decor.flowerbox) this.sprite('island-cove-flowerbox',238,115,62);
     if (s.decor.chime) this.sprite('island-cove-chime',424,123,25);
     const night=Math.max(0,Math.min(1,(s.time/HOUR-10)/4));
@@ -584,7 +587,10 @@ export class IslandRenderer extends Renderer {
       for (let y=54;y<103;y+=8) { c.beginPath();c.moveTo(326,y);c.lineTo(384,y);c.stroke(); }
       c.fillStyle='#bfa978';c.fillRect(353,49,3,58);
     }
-    if (s.wake) return;
+    if (s.wake) {
+      this.drawCabinWake(app.waking,time);
+      return;
+    }
     const {x,y,facing}=s.room;
     this.shadow(x,y,34);
     this.drawFarmer(x,y,farmerFrame({facing,moving:app.moving,distance:app.distance,
@@ -597,6 +603,27 @@ export class IslandRenderer extends Renderer {
       const doorY=477;
       c.fillStyle='#ffe3a5';c.beginPath();c.moveTo(490,doorY-7);c.lineTo(500,doorY-7);c.lineTo(495,doorY);c.closePath();c.fill();
     }
+  }
+  drawCabinWake(elapsed=0,time) {
+    const {x,y}=cabinPillow;
+    if (elapsed<220) {
+      const bob=time?Math.sin(time/480)*.7:0;
+      oval(this.ctx,x,y+9,19,12,'#92583332');
+      this.sprite('island-farmer-sleeping',x,y+27+bob,39,40);
+      return;
+    }
+    if (elapsed<480) {
+      this.shadow(273,248,31,.15);
+      this.sprite('island-farmer-bedside',262,249,43,70);
+      return;
+    }
+    const progress=Math.min(1,(elapsed-480)/(wakeDuration-480));
+    const feetX=cabinStart.x-21*(1-progress)**2;
+    const slide=Math.min(1,progress*2.6);
+    const feetY=cabinStart.y-19*(1-slide)-4*Math.sin(Math.PI*slide);
+    const col=progress<.20?0:progress<.44?1:progress<.75?2:3;
+    this.shadow(feetX,cabinStart.y,34);
+    this.drawFarmer(feetX,feetY,{id:'island-cabin-wake',col,row:0,stretch:1,shift:0},farmerScale*.91);
   }
   dayAir(view,time,age) {
     const c=this.ctx, width=view.width, height=view.height, visible=visibleWorld(view);

@@ -1,17 +1,17 @@
-import {TILE,HOME,center,crops,decor,items,recipes,species} from './content.js?v=5a0d9271967d';
-import {maps,nodes,canReach,validPlacement} from './maps.js?v=5a0d9271967d';
+import {TILE,HOME,center,crops,decor,items,recipes,species} from './content.js?v=fad05a1c2894';
+import {maps,nodes,canReach,validPlacement} from './maps.js?v=fad05a1c2894';
 import {
   availableQuests,canRing,count,cyclePhase,DEFAULT_SETTINGS,has,plotPhase,selectedGoal,startCast,validateContent,
-} from './game.js?v=5a0d9271967d';
-import {FarmStore} from './save.js?v=5a0d9271967d';
-import {Art} from './art.js?v=5a0d9271967d';
-import {Renderer} from './render.js?v=5a0d9271967d';
-import {Sound} from './audio.js?v=5a0d9271967d';
-import {Camera,STEP,clamp,gateAt,joystick,movePlayer,resolveFocus,worldPoint} from './engine.js?v=5a0d9271967d';
-import {Panels,button,el,itemIcon,remaining} from './panels.js?v=5a0d9271967d';
-import {playtestPanel} from './playtest-panel.js?v=5a0d9271967d';
-import {runPlaytest} from './playtest.js?v=5a0d9271967d';
-import {advanceWalkDistance} from './avatar-motion.js?v=5a0d9271967d';
+} from './game.js?v=fad05a1c2894';
+import {FarmStore} from './save.js?v=fad05a1c2894';
+import {Art} from './art.js?v=fad05a1c2894';
+import {Renderer} from './render.js?v=fad05a1c2894';
+import {Sound} from './audio.js?v=fad05a1c2894';
+import {Camera,STEP,clamp,gateAt,joystick,movePlayer,resolveFocus,worldPoint} from './engine.js?v=fad05a1c2894';
+import {Panels,button,el,itemIcon,remaining} from './panels.js?v=fad05a1c2894';
+import {playtestPanel} from './playtest-panel.js?v=fad05a1c2894';
+import {runPlaytest} from './playtest.js?v=fad05a1c2894';
+import {advanceWalkDistance} from './avatar-motion.js?v=fad05a1c2894';
 
 const byId=id=>document.getElementById(id);
 const movementKeys={

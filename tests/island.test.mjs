@@ -16,7 +16,7 @@ import {SAVE,HOUR,BEDTIME,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tic
 import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from '../src/willow/island-angling.js';
 import {requestStatus} from '../src/willow/island-requests.js';
 import {castFromShore,completeRequest} from '../src/willow/island-state.js';
-import {cabinFixtures,cabinStart,cabinWalkable,cabinCamera,cabinView} from '../src/willow/island-cabin.js';
+import {cabinFixtures,cabinStart,cabinWalkable,cabinCamera,cabinView,cabinPillow,morningCamera} from '../src/willow/island-cabin.js';
 import {enterCabin,restInCabin,moveChestStack} from '../src/willow/island-state.js';
 import {tractorHome,tractorArt,tractorWalkable,tractorPose,wheelTurn} from '../src/willow/island-tractor.js';
 import {toggleTractor} from '../src/willow/island-state.js';
@@ -879,6 +879,15 @@ test('the cabin fills landscape aspect ratios at the correct scale and keeps the
       assert.ok(view.y+view.height<=cabinView.height+1e-9);
       assert.ok(room.x>view.x&&room.x<view.x+view.width&&room.y>view.y&&room.y<view.y+view.height);
     }
+  }
+});
+
+test('the morning camera keeps the sleeping farmer visible before settling at the bedside',()=>{
+  for (const aspect of [4/3,16/9,2.2,2.9,3.2]) {
+    const opening=morningCamera(cabinStart,aspect,0);
+    assert.ok(cabinPillow.x>opening.x&&cabinPillow.x<opening.x+opening.width);
+    assert.ok(cabinPillow.y>opening.y&&cabinPillow.y<opening.y+opening.height);
+    assert.deepEqual(morningCamera(cabinStart,aspect,1),cabinCamera(cabinStart,aspect));
   }
 });
 
