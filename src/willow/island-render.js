@@ -1,19 +1,19 @@
-import {Renderer} from './render.js?v=2ac0a9ca5a31';
-import {noise} from './scenery.js?v=2ac0a9ca5a31';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=2ac0a9ca5a31';
-import {TILE} from './content.js?v=2ac0a9ca5a31';
+import {Renderer} from './render.js?v=d84868909e72';
+import {noise} from './scenery.js?v=d84868909e72';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=d84868909e72';
+import {TILE} from './content.js?v=d84868909e72';
 import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody,fieldSites,treeKey,
-  farmCell,farmCells,farmTile,farmGround,farmStep} from './island-map.js?v=2ac0a9ca5a31';
-import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=2ac0a9ca5a31';
-import {breeze,brushBend} from './island-breeze.js?v=2ac0a9ca5a31';
-import {islandWeather} from './island-weather.js?v=2ac0a9ca5a31';
-import {slopeLight} from './island-biomes.js?v=2ac0a9ca5a31';
-import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=2ac0a9ca5a31';
-import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=2ac0a9ca5a31';
-import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=2ac0a9ca5a31';
-import {cabinView,cabinCamera,closeFixture,inCabin} from './island-cabin.js?v=2ac0a9ca5a31';
-import {IslandWater} from './island-water.js?v=2ac0a9ca5a31';
-import {goods,phase,HOUR,activityVisible} from './island-state.js?v=2ac0a9ca5a31';
+  farmCell,visibleFarmCells,farmTile,farmGround,farmStep,tutorialFarmId} from './island-map.js?v=d84868909e72';
+import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=d84868909e72';
+import {breeze,brushBend} from './island-breeze.js?v=d84868909e72';
+import {islandWeather} from './island-weather.js?v=d84868909e72';
+import {slopeLight} from './island-biomes.js?v=d84868909e72';
+import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=d84868909e72';
+import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=d84868909e72';
+import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=d84868909e72';
+import {cabinView,cabinCamera,closeFixture,inCabin} from './island-cabin.js?v=d84868909e72';
+import {IslandWater} from './island-water.js?v=d84868909e72';
+import {goods,phase,HOUR,activityVisible} from './island-state.js?v=d84868909e72';
 
 const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
   island-farmer-field island-farmer-garden-tools island-farmer-fishing island-farmer-shears island-farmer-wheat
@@ -30,6 +30,7 @@ export const islandArt=[...new Set([...sceneArt.split(/\s+/),...tractorArt,...tr
 const carryArt={
   seed:[31,.416,.49],can:[43,.46,.17,true],rod:[54,.18,.84],axe:[65,.20,.78,false,'island-tool-axe'],
   hoe:[65,.26,.70,false,'island-tool-hoe'],
+  shears:[39,.31,.70,false,'island-cel-shears'],
 };
 const scale=point=>point.map(n=>n*TILE);
 function visibleWorld(view) {
@@ -99,7 +100,6 @@ export class IslandRenderer extends Renderer {
       const isTree=p.kind==='tree', key=isTree?treeKey(p):null;
       if ((isTree||p.kind==='rock')&&s.groundCleared[treeKey(p)]) continue;
       const farm=farmTile(p.x,p.y);
-      if (farm&&(['meadow','tall-grass'].includes(p.kind)||p.kind==='grass'&&p.w>31)&&farmGround(farm,s.flags)) continue;
       if (farm&&s.farm[farm.id]&&(!isTree&&p.kind!=='rock'||isTree&&s.treeCuts[key]===3&&s.farm[farm.id]==='tilled')) continue;
       const chopped=isTree&&s.treeCuts[key]===3;
       const chopping=app.effect?.effect==='chop'&&app.effect.target?.key===key&&s.age<app.effect.until;
@@ -170,13 +170,13 @@ export class IslandRenderer extends Renderer {
       if (s.decor[id]&&visible(x,y)) queue.push({y:y+95,draw:()=>this.sprite('island-cove-'+id,x,y,w)});
     }
     const customBeds=[], grid=[];
-    for (const cell of farmCells) {
+    for (const cell of visibleFarmCells(view,65)) {
       const {x,y,id}=cell;
       if (!visible(x,y,65) || !farmGround(cell,s.flags)) continue;
-      if (app.activeTool==='hoe'&&!s.tractor.riding&&!s.afloat) grid.push(cell);
+      if (['hoe','shears'].includes(app.activeTool)&&!s.tractor.riding&&!s.afloat) grid.push(cell);
       if (s.farm[id]==='tilled') customBeds.push(cell);
       if (!s.farm[id]&&cell.wild) {
-        const grass={x,y:y+12,w:39,id:'island-wind-grass',kind:'meadow',phase:x*.03,flip:x%3===0};
+        const grass={x,y:y+12,w:id===tutorialFarmId?55:35,id:'island-wind-grass',kind:'meadow',phase:x*.03,flip:x%3===0};
         queue.push({y:y+12,draw:()=>this.windPlant(grass,t,1,0,weather.gust)});
       }
     }

@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=2ac0a9ca5a31';
+import {center, TILE} from './content.js?v=d84868909e72';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -225,19 +225,46 @@ const farmAreas=[
 ];
 const farmGrid=new Map();
 export const farmCells=[];
+export const tutorialFarmId='farm:54,158';
+export function farmCell(id) {
+  if (farmGrid.has(id)) return farmGrid.get(id);
+  const match=/^farm:(\d{1,3}),(\d{1,3})$/.exec(id);
+  if (!match) return undefined;
+  const col=Number(match[1]),row=Number(match[2]);
+  if (id!=='farm:'+col+','+row) return undefined;
+  const x=(col+.5)*farmStep.x,y=(row+.5)*farmStep.y;
+  if (x>=ISLAND_WIDTH*TILE||y>=ISLAND_HEIGHT*TILE||
+      nearTrail(x/TILE,y/TILE,1.55)||markers.some(m=>Math.abs(m.x-x)<47&&Math.abs(m.y-y)<35)||
+      signs.some(({tile:[tx,ty]})=>Math.abs((tx+.5)*TILE-x)<42&&Math.abs((ty+.5)*TILE-y)<33)) {
+    farmGrid.set(id,undefined);
+    return undefined;
+  }
+  const cell={id,x,y,type:'plot',wild:id===tutorialFarmId||(col*7+row*11+col*row)%11<3};
+  farmGrid.set(id,cell);
+  return cell;
+}
 for (const [left,top,right,bottom] of farmAreas) {
   for (let row=Math.ceil(top*TILE/farmStep.y);(row+.5)*farmStep.y<bottom*TILE;row++) {
     for (let col=Math.ceil(left*TILE/farmStep.x);(col+.5)*farmStep.x<right*TILE;col++) {
-      const id='farm:'+col+','+row, x=(col+.5)*farmStep.x,y=(row+.5)*farmStep.y;
-      if (nearTrail(x/TILE,y/TILE,1.55) || markers.some(m=>Math.abs(m.x-x)<47&&Math.abs(m.y-y)<35) ||
-          signs.some(({tile:[tx,ty]})=>Math.abs((tx+.5)*TILE-x)<42&&Math.abs((ty+.5)*TILE-y)<33)) continue;
-      const cell={id,x,y,type:'plot',wild:(col*7+row*11+col*row)%11<4};
-      farmGrid.set(id,cell);farmCells.push(cell);
+      const cell=farmCell('farm:'+col+','+row);
+      if (cell) {
+        cell.wild=cell.id===tutorialFarmId||(col*7+row*11+col*row)%11<4;
+        farmCells.push(cell);
+      }
     }
   }
 }
-export const farmCell=id=>farmGrid.get(id);
 export const farmTile=(x,y)=>farmCell('farm:'+Math.floor(x/farmStep.x)+','+Math.floor(y/farmStep.y));
+export function visibleFarmCells(view,padding=0) {
+  const cells=[];
+  for(let row=Math.max(0,Math.floor((view.y-padding)/farmStep.y));row<=Math.floor((view.y+view.height+padding)/farmStep.y);row++) {
+    for(let col=Math.max(0,Math.floor((view.x-padding)/farmStep.x));col<=Math.floor((view.x+view.width+padding)/farmStep.x);col++) {
+      const cell=farmCell('farm:'+col+','+row);
+      if (cell) cells.push(cell);
+    }
+  }
+  return cells;
+}
 const farmAccess=new WeakMap();
 const farmFlags={'first-brush':true,'fern-path':true,'river-path':true,'shell-path':true};
 export function farmGround(cell,flags) {

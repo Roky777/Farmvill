@@ -1,9 +1,9 @@
-import {TILE} from './content.js?v=2ac0a9ca5a31';
-import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=2ac0a9ca5a31';
-import {waterBody} from './island-water.js?v=2ac0a9ca5a31';
-import {noise} from './scenery.js?v=2ac0a9ca5a31';
+import {TILE} from './content.js?v=d84868909e72';
+import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=d84868909e72';
+import {waterBody} from './island-water.js?v=d84868909e72';
+import {noise} from './scenery.js?v=d84868909e72';
 import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, nearTrail,buildings, markers, signs, yards, clearings,fieldSites,treeKey,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=2ac0a9ca5a31';
+  contains, isSand, isWater, regionAt,farmCell,tutorialFarmId} from './island-map.js?v=d84868909e72';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
@@ -22,7 +22,7 @@ const appearance = {
   rock:['island-cel-rocks'],
 };
 const localFeatures=[...markers.map(({x,y})=>[x/TILE,y/TILE]),
-  ...signs.map(({tile:[x,y]})=>[x+.5,y+.5])];
+  ...signs.map(({tile:[x,y]})=>[x+.5,y+.5]), [farmCell(tutorialFarmId).x/TILE,farmCell(tutorialFarmId).y/TILE]];
 
 function roundEdge(p,q,radius) {
   const t=Math.min(.4,radius/Math.hypot(q[0]-p[0],q[1]-p[1]));

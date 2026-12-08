@@ -23,8 +23,8 @@ import {toggleTractor} from '../src/willow/island-state.js';
 import {offshore,boatWalkable} from '../src/willow/island-expedition.js';
 import {makeBait,dockUpgrade,sailExpedition,turnInExpedition,chopTree} from '../src/willow/island-state.js';
 import {walkTo} from '../src/willow/island-walk.js';
-import {farmCells,farmTile,farmStep,farmGround,nearTrail} from '../src/willow/island-map.js';
-import {workFarm,hoeAction,clearFarmGround,plotAction,collectLogs,sleep} from '../src/willow/island-state.js';
+import {farmCells,farmCell,farmTile,farmStep,farmGround,nearTrail,tutorialFarmId,visibleFarmCells} from '../src/willow/island-map.js';
+import {workFarm,hoeAction,clearFarmGround,plotAction,collectLogs,sleep,farmLesson} from '../src/willow/island-state.js';
 
 const island=()=>({...newIsland(),wake:false});
 const at=(s,id)=>Object.assign(s.player,{x:markerById[id].x,y:markerById[id].y});
@@ -251,15 +251,16 @@ test('every expansion field waits for the tree and grass, then accepts a seed',(
 test('a player can clear, till, plant, harvest and rearrange a saved custom farm',()=>{
   const s=island();
   s.tools[3]='hoe';
-  const wild=farmCells.find(cell=>cell.wild&&farmGround(cell,s.flags));
+  const wild=farmCells.find(cell=>cell.id!==tutorialFarmId&&cell.wild&&farmGround(cell,s.flags));
   const plain=farmCells.find(cell=>!cell.wild&&farmGround(cell,s.flags));
   for (const cell of [wild,plain]) assert.equal(farmTile(cell.x,cell.y),cell);
   s.player={...s.player,x:wild.x,y:wild.y};
   assert.equal(interact(s,wild.id,'wheat').ok,false);
   assert.equal(hoeAction(s,wild),'Clear grass');
   assert.equal(workFarm(s,wild.id,true).ok,false);
+  assert.equal(workFarm(s,wild.id).ok,false);
   assert.equal(s.energy,100);
-  assert.ok(workFarm(s,wild.id).ok);
+  assert.ok(workFarm(s,wild.id,false,{tool:'shears'}).ok);
   assert.equal(hoeAction(s,wild),'Till soil');
   assert.ok(workFarm(s,wild.id).ok);
   s.bag.wheatSeed=1;
@@ -278,6 +279,42 @@ test('a player can clear, till, plant, harvest and rearrange a saved custom farm
   assert.ok(workFarm(loaded,plain.id).ok);
   assert.equal(loaded.farm[plain.id],'tilled');
   assert.equal(workFarm(loaded,'wheat-bed').ok,false);
+});
+
+test('the first farming lesson requires shears, hoe, seed and water before a timed harvest',()=>{
+  const s=island(), plot=farmCell(tutorialFarmId);
+  at(s,'seed-basket');
+  assert.ok(interact(s,'seed-basket').ok);
+  Object.assign(s.player,{x:plot.x,y:plot.y});
+  assert.equal(farmLesson(s),'grass');
+  assert.equal(interact(s,plot.id,'wheat').ok,false);
+  assert.ok(workFarm(s,plot.id,false,{tool:'shears'}).ok);
+  assert.equal(farmLesson(s),'till');
+  assert.equal(workFarm(s,plot.id,false,{tool:'shears'}).ok,false);
+  assert.ok(workFarm(s,plot.id).ok);
+  assert.equal(farmLesson(s),'sow');
+  assert.ok(interact(s,plot.id,'wheat').ok);
+  assert.equal(farmLesson(s),'water');
+  assert.ok(interact(s,plot.id).ok);
+  assert.equal(farmLesson(s),null);
+  tick(s,34_999);
+  assert.equal(phase(s,plot.id),'growing');
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.ok(loaded.farmLessonDone);
+  tick(loaded,1);
+  assert.equal(phase(loaded,plot.id),'ready');
+});
+
+test('custom farms can be made beyond the old farm areas without opening beaches or footpaths',()=>{
+  const s=island();
+  const view={x:3050,y:8900,width:800,height:440};
+  const cell=visibleFarmCells(view).find(item=>!farmCells.includes(item)&&!item.wild&&farmGround(item,s.flags));
+  assert.ok(cell);
+  Object.assign(s.player,{x:cell.x,y:cell.y});
+  assert.ok(workFarm(s,cell.id).ok);
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(loaded.farm[cell.id],'tilled');
+  assert.ok(visibleFarmCells({x:0,y:0,width:300,height:300}).every(item=>!farmGround(item,s.flags)));
 });
 
 test('farm squares connect for rows and respect paths, gates, range, and midnight',()=>{
@@ -318,7 +355,7 @@ test('watering bare tilled soil costs energy once and planting starts growth imm
 
 test('rain waters unlocked beds once, starts dry crops at the time rain arrived, and preserves energy',()=>{
   const s=island(), id='wheat-bed', storm=rainStarts(s.day);
-  const cell=farmCells.find(item=>farmGround(item,s.flags));
+  const cell=farmCells.find(item=>item.id!==tutorialFarmId&&farmGround(item,s.flags));
   s.farm[cell.id]='tilled';
   at(s,id);
   s.bag.wheatSeed=1;

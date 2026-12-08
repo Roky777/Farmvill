@@ -1,9 +1,9 @@
-import {TILE,center,species} from './content.js?v=2ac0a9ca5a31';
-import {maps,nodes,inside,footprint,mapRoute} from './maps.js?v=2ac0a9ca5a31';
-import {availableQuests,canRing,cyclePhase,has,plotPhase,selectedGoal} from './game.js?v=2ac0a9ca5a31';
-import {clamp,destination} from './engine.js?v=2ac0a9ca5a31';
-import {noise,scenery,wind} from './scenery.js?v=2ac0a9ca5a31';
-import {walkFrame,walkFacings,strideLength} from './avatar-motion.js?v=2ac0a9ca5a31';
+import {TILE,center,species} from './content.js?v=d84868909e72';
+import {maps,nodes,inside,footprint,mapRoute} from './maps.js?v=d84868909e72';
+import {availableQuests,canRing,cyclePhase,has,plotPhase,selectedGoal} from './game.js?v=d84868909e72';
+import {clamp,destination} from './engine.js?v=d84868909e72';
+import {noise,scenery,wind} from './scenery.js?v=d84868909e72';
+import {walkFrame,walkFacings,strideLength} from './avatar-motion.js?v=d84868909e72';
 
 const ink='#273641', cream='#fff0ca';
 const shades={farm:'#a6cc68',village:'#acd589',river:'#8bcba5',grove:'#80bf85',orchard:'#c9dc79'};
