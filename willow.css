@@ -1,4 +1,4 @@
-@font-face{font-family:Willow;src:url("./assets/fredoka.woff2?v=a053d5d286a6") format("woff2");font-display:swap;font-weight:300 700}
+@font-face{font-family:Willow;src:url("./assets/fredoka.woff2?v=1cdddde123d9") format("woff2");font-display:swap;font-weight:300 700}
 :root{color-scheme:light;--ink:#273b39;--dark:#233e3a;--paper:#fff1d4;--cream:#fff9e8;--gold:#f5cb70;--green:#34594d;--coral:#b85438;--line:#523d2d;--muted:#58685e;font-family:Willow,system-ui,sans-serif;background:#203734;color:var(--ink)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -16,10 +16,10 @@ button.primary,.action{background:var(--gold);border-color:#79502d;color:#383322
 button.primary:hover:not(:disabled),.action:hover:not(:disabled){background:#ffe39b}
 button.secondary{background:#e8edd6}
 button.danger{color:#922c1d;background:#fce6cc}
-#title-screen{background:#dfc68e url("./assets/willow/sprout-cover.webp?v=a053d5d286a6") center/cover no-repeat}
+#title-screen{background:#dfc68e url("./assets/willow/sprout-cover.webp?v=1cdddde123d9") center/cover no-repeat}
 #title-screen::before{content:"";position:absolute;inset:0;background:linear-gradient(92deg,#fbeac8ed 0%,#fbeac8c9 24%,#fbeac81d 51%,transparent 68%);pointer-events:none}
 .title-copy{position:absolute;inset:9% auto 6% 6%;width:min(37%,440px);display:flex;align-items:flex-start;flex-direction:column;justify-content:center}
-.title-illustration{width:clamp(33px,7cqh,68px);height:clamp(27px,7cqh,68px);background:url("./assets/willow/sprout-wheat.png?v=a053d5d286a6") left center/contain no-repeat;transform:rotate(-14deg);margin:0 0 3px 5px}
+.title-illustration{width:clamp(33px,7cqh,68px);height:clamp(27px,7cqh,68px);background:url("./assets/willow/sprout-wheat.png?v=1cdddde123d9") left center/contain no-repeat;transform:rotate(-14deg);margin:0 0 3px 5px}
 h1,h2,h3,p{margin:0}
 h1{font-family:Georgia,serif;color:#244a42;letter-spacing:-.057em;font-size:clamp(38px,10.7cqh,118px);line-height:.89;text-shadow:0 1px #fff3cf;font-weight:700}
 .title-copy>p{font-size:clamp(16px,3.25cqh,32px);color:#304b40;line-height:1.18;margin:clamp(8px,2.6cqh,25px) 0}
@@ -213,12 +213,17 @@ html[data-campaign] #island-launch,html:not([data-campaign]) #scene-loading{disp
 #island-launch-title img{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 6px #0b424757)}
 .island-launch-controls{position:absolute;inset:54% max(12px,env(safe-area-inset-right)) auto max(12px,env(safe-area-inset-left));height:28%;display:grid;place-items:center;text-align:center}
 .island-loading{display:grid;justify-items:center;gap:clamp(6px,1.7cqh,12px);width:min(46cqw,75cqh,475px);font-size:clamp(18px,4.9cqh,32px);font-weight:700;text-shadow:0 2px 2px #163f47}
-.island-load-track{position:relative;width:100%;padding:6px 11px;background:url('./assets/willow/island-ui-sage.png?v=a053d5d286a6') center/100% 100% no-repeat;filter:drop-shadow(0 4px 3px #13414869);font-size:clamp(12px,3.3cqh,21px)}
-.island-load-track progress{display:block;width:100%;height:clamp(19px,5cqh,34px);appearance:none;border:1px solid #f4cd72;border-radius:100px;background:#244b49;overflow:hidden}
-.island-load-track progress::-webkit-progress-bar{border-radius:100px;background:#244b49}
-.island-load-track progress::-webkit-progress-value{border-radius:100px;background:repeating-linear-gradient(124deg,#ffffff00 0 11px,#fff1ad4a 11px 20px),linear-gradient(#ffe399,#f08c34)}
-.island-load-track progress::-moz-progress-bar{border-radius:100px;background:repeating-linear-gradient(124deg,#ffffff00 0 11px,#fff1ad4a 11px 20px),linear-gradient(#ffe399,#f08c34)}
-#island-load-percent{position:absolute;inset:0;display:grid;place-items:center;text-shadow:0 1px 3px #1b322e,1px 0 2px #1b322e}
+.island-load-track{
+  --load-fill:repeating-linear-gradient(124deg,transparent 0 11px,#fff1ad4a 11px 20px),linear-gradient(#ffe49e,#ef9b3e);
+  position:relative;width:100%;overflow:hidden;border:2px solid #edc56d;border-radius:100px;
+  background:#244b49;box-shadow:0 0 0 1px #153938,0 3px 0 #153938,0 5px 8px #13414869;
+  font-size:clamp(12px,3.3cqh,20px);
+}
+.island-load-track progress{display:block;width:100%;height:clamp(20px,5cqh,33px);appearance:none;border:0;background:none}
+.island-load-track progress::-webkit-progress-bar{background:none}
+.island-load-track progress::-webkit-progress-value{background:var(--load-fill)}
+.island-load-track progress::-moz-progress-bar{background:var(--load-fill)}
+#island-load-percent{position:absolute;inset:0;display:grid;place-items:center;line-height:1;text-shadow:0 1px 3px #1b322e,1px 0 2px #1b322e}
 #island-play-wrap{position:relative;isolation:isolate;animation:island-play-pop .48s cubic-bezier(.19,.76,.24,1.19) both}
 #island-play-wrap::before,#island-play-wrap::after{content:"";position:absolute;pointer-events:none;z-index:-1}
 #island-play-wrap::before{inset:-26%;background:radial-gradient(closest-side,#ffe8a9b3,transparent);animation:island-play-glow 2.6s ease-in-out infinite alternate}
@@ -432,9 +437,9 @@ html[data-campaign] #island-launch,html:not([data-campaign]) #scene-loading{disp
 
 /* Painted faces keep the artwork behind live, accessible button labels. */
 .island-game{
-  --ui-cream:url('./assets/willow/island-ui-button-shell.png?v=a053d5d286a6');
-  --ui-honey:url('./assets/willow/island-ui-button-honey.png?v=a053d5d286a6');
-  --ui-lilac:url('./assets/willow/island-ui-lilac.png?v=a053d5d286a6');
+  --ui-cream:url('./assets/willow/island-ui-button-shell.png?v=1cdddde123d9');
+  --ui-honey:url('./assets/willow/island-ui-button-honey.png?v=1cdddde123d9');
+  --ui-lilac:url('./assets/willow/island-ui-lilac.png?v=1cdddde123d9');
   --ui-ink:#263b36;
 }
 .island-game button:where(:not(#island-play)){
