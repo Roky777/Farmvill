@@ -1,12 +1,12 @@
-import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=d84868909e72';
-import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=d84868909e72';
-import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=d84868909e72';
-import {aimCast,closeToSchool} from './island-angling.js?v=d84868909e72';
-import {requestStatus,requests} from './island-requests.js?v=d84868909e72';
-import {TILE} from './content.js?v=d84868909e72';
-import {rainSoaks,rainStarts} from './island-weather.js?v=d84868909e72';
-import {islandMissions} from './island-missions.js?v=d84868909e72';
-import {markers,markerById, available,canInteract, start, walkable, openRegion, MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId} from './island-map.js?v=d84868909e72';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=cd7dcbc90a13';
+import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=cd7dcbc90a13';
+import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=cd7dcbc90a13';
+import {aimCast,closeToSchool} from './island-angling.js?v=cd7dcbc90a13';
+import {requestStatus,requests} from './island-requests.js?v=cd7dcbc90a13';
+import {TILE} from './content.js?v=cd7dcbc90a13';
+import {rainSoaks,rainStarts} from './island-weather.js?v=cd7dcbc90a13';
+import {islandMissions} from './island-missions.js?v=cd7dcbc90a13';
+import {markers,markerById,available,canInteract,start,walkable,openRegion,MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId,retiredPlots,overlapsLegacyPlot} from './island-map.js?v=cd7dcbc90a13';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -49,7 +49,8 @@ export const cabinRewards={
 export const boatPrice=20;
 export const soundscapes={island:'By location',music:'Soft music',shore:'Shore sounds'};
 export function activityVisible(s,m) {
-  return (!m.afterSale||s.sold) && (!m.boat||s.boat) && !(m.type==='shell'&&s.shells[m.id]);
+  return (!retiredPlots.has(m.id)||s.legacyFarm[m.id])&&
+    (!m.afterSale||s.sold) && (!m.boat||s.boat) && !(m.type==='shell'&&s.shells[m.id]);
 }
 export function fishingPoint(marker,depth) {
   return (depth==='deep'?marker.deep.float:marker.float).map(n=>(n+.5)*TILE);
@@ -61,7 +62,7 @@ export const toolKit=[...tools,'hoe','shears'];
 export function newIsland() {
   return {version:1,mapRevision:MAP_REVISION,wake:true,indoors:false,room:{...cabinStart},chest:{},napDay:0,windowOpen:true,tractor:{...tractorHome},player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
     bag:{},seedsGiven:false,beds:{},fields:{},farm:{},wetSoil:{},groundCleared:{},grown:{},flags:{},catches:{},buckets:{},berries:{},deepCatches:{},decor:{},basket:null,boat:false,request:0,fieldCatches:{},records:{},gear:{},bait:null,afloat:false,expedition:0,boatName:'Sea Daisy',treeCuts:{},logDrops:{},taught:{},shells:{},
-    sold:false,watered:false,harvested:false,farmLessonDone:false,harvestedCrops:{},missionClaims:{},breadDay:0,seed:'wheat',tools:[...tools],
+    sold:false,watered:false,harvested:false,farmLessonDone:false,lessonPlot:null,legacyFarm:{},harvestedCrops:{},missionClaims:{},breadDay:0,seed:'wheat',tools:[...tools],
     settings:{music:.26,effects:.48,reduced:false,assist:false,soundscape:'island',sellDrift:false}};
 }
 const nonnegative=n=>Number.isFinite(n)&&n>=0;
@@ -110,6 +111,10 @@ export function readIsland(storage) {
     if (s.fields===undefined && s.flags['first-brush']) s.fields={'extra-bed':true,'far-field':true};
     if (!record(s.fields,(id,v)=>Object.hasOwn(fieldSites,id)&&v===true)) s.fields={};
     if (!record(s.farm,(id,v)=>!!farmCell(id)&&['cleared','tilled'].includes(v))) s.farm={};
+    if (s.lessonPlot===undefined) s.lessonPlot=s.farm[tutorialFarmId]?tutorialFarmId:null;
+    if (!farmCell(s.lessonPlot)||!s.farm[s.lessonPlot]) s.lessonPlot=null;
+    if (!record(s.legacyFarm,(id,v)=>retiredPlots.has(id)&&v===true)) s.legacyFarm={};
+    for (const id of retiredPlots) if (s.beds[id]) s.legacyFarm[id]=true;
     if (!record(s.harvestedCrops,(id,v)=>Object.hasOwn(crops,id)&&v===true)) {
       s.harvestedCrops=Object.fromEntries(Object.keys(crops).filter(id=>s.bag[id]||s.chest?.[id]).map(id=>[id,true]));
     }
@@ -156,18 +161,18 @@ export function fieldWork(s,id) {
 }
 export function hoeAction(s,cell) {
   if (s.farm[cell.id]==='tilled') return s.beds[cell.id]?null:'Flatten bed';
-  return cell.wild&&!s.farm[cell.id]?'Clear grass':'Till soil';
+  return !s.farm[cell.id]&&(cell.wild||farmLesson(s)==='grass')?'Clear grass':'Till soil';
 }
 export function farmLesson(s) {
   if (!s.seedsGiven||s.farmLessonDone) return null;
-  if (!s.farm[tutorialFarmId]) return 'grass';
-  if (s.farm[tutorialFarmId]!=='tilled') return 'till';
-  return s.beds[tutorialFarmId]?'water':'sow';
+  if (!s.lessonPlot) return 'grass';
+  if (s.farm[s.lessonPlot]!=='tilled') return 'till';
+  return s.beds[s.lessonPlot]?'water':'sow';
 }
 export function workFarm(s,id,blocked=false,{expected,tool='hoe'}={}) {
   const cell=farmCell(id);
   if (inCabin(s)||s.afloat||s.tractor.riding||s.time>=MIDNIGHT||!farmGround(cell,s.flags)||
-      !canInteract(s.player,cell,s.flags)) return no('Step closer to open farm ground.');
+      !canInteract(s.player,cell,s.flags)||overlapsLegacyPlot(cell,s.legacyFarm)) return no('Step closer to open farm ground.');
   const action=hoeAction(s,cell);
   if (!action) return no('A crop is growing here.');
   if (expected && action!==expected) return no('Choose a different square.');
@@ -179,8 +184,9 @@ export function workFarm(s,id,blocked=false,{expected,tool='hoe'}={}) {
     return ok('Bed flattened.','till');
   }
   if (!spendEnergy(s,1)) return tired();
+  if (action==='Clear grass'&&farmLesson(s)==='grass') s.lessonPlot=id;
   s.farm[id]=action==='Clear grass'?'cleared':'tilled';
-  if (s.farm[id]==='tilled'&&(id!==tutorialFarmId||s.farmLessonDone)&&rainSoaks(s.day,s.time)) s.wetSoil[id]=true;
+  if (s.farm[id]==='tilled'&&(id!==s.lessonPlot||s.farmLessonDone)&&rainSoaks(s.day,s.time)) s.wetSoil[id]=true;
   return action==='Clear grass'?ok('Grass cleared. Till the soil next.','clear'):ok('Ready to sow.','till');
 }
 export function clearFarmGround(s,id,obstruction) {
@@ -408,7 +414,7 @@ export function collectLogs(s,tree) {
 function startGrowth(s,bed,age=s.age,id) {
   bed.start=age;
   const {first,ms}=crops[bed.crop];
-  const lesson=id===tutorialFarmId&&!s.farmLessonDone;
+  const lesson=id===s.lessonPlot&&!s.farmLessonDone;
   bed.ready=age+(lesson?35_000:!s.grown[bed.crop]&&first||ms);
   if (lesson) s.farmLessonDone=true;
   s.grown[bed.crop]=true;
@@ -416,11 +422,11 @@ function startGrowth(s,bed,age=s.age,id) {
 }
 function waterFromRain(s,age) {
   const ready=[
-    ...markers.filter(m=>m.type==='plot'&&available(m,s.flags)&&!fieldWork(s,m.id)).map(m=>m.id),
+    ...markers.filter(m=>m.type==='plot'&&activityVisible(s,m)&&available(m,s.flags)&&!fieldWork(s,m.id)).map(m=>m.id),
     ...Object.keys(s.farm).filter(id=>s.farm[id]==='tilled'&&farmGround(farmCell(id),s.flags)),
   ];
   for (const id of ready) {
-    if (id===tutorialFarmId&&!s.farmLessonDone) continue;
+    if (id===s.lessonPlot&&!s.farmLessonDone) continue;
     const bed=s.beds[id];
     if (!bed) s.wetSoil[id]=true;
     else if (bed.ready===null) startGrowth(s,bed,age,id);
@@ -485,7 +491,7 @@ export function interact(s,id,crop,expected) {
       if (!Object.hasOwn(crops,chosen) || !amount(s,chosen+'Seed')) return no('Choose seeds from your bag.');
       change(s,chosen+'Seed',-1);
       s.beds[id]={crop:chosen,ready:null};
-      if (s.wetSoil[id]||(id!==tutorialFarmId||s.farmLessonDone)&&rainSoaks(s.day,s.time)) {
+      if (s.wetSoil[id]||(id!==s.lessonPlot||s.farmLessonDone)&&rainSoaks(s.day,s.time)) {
         startGrowth(s,s.beds[id],s.age,id);
         delete s.wetSoil[id];
       }

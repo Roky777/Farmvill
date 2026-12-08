@@ -1,19 +1,19 @@
-import {Renderer} from './render.js?v=d84868909e72';
-import {noise} from './scenery.js?v=d84868909e72';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=d84868909e72';
-import {TILE} from './content.js?v=d84868909e72';
+import {Renderer} from './render.js?v=cd7dcbc90a13';
+import {noise} from './scenery.js?v=cd7dcbc90a13';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=cd7dcbc90a13';
+import {TILE} from './content.js?v=cd7dcbc90a13';
 import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody,fieldSites,treeKey,
-  farmCell,visibleFarmCells,farmTile,farmGround,farmStep,tutorialFarmId} from './island-map.js?v=d84868909e72';
-import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=d84868909e72';
-import {breeze,brushBend} from './island-breeze.js?v=d84868909e72';
-import {islandWeather} from './island-weather.js?v=d84868909e72';
-import {slopeLight} from './island-biomes.js?v=d84868909e72';
-import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=d84868909e72';
-import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=d84868909e72';
-import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=d84868909e72';
-import {cabinView,cabinCamera,closeFixture,inCabin} from './island-cabin.js?v=d84868909e72';
-import {IslandWater} from './island-water.js?v=d84868909e72';
-import {goods,phase,HOUR,activityVisible} from './island-state.js?v=d84868909e72';
+  farmCell,visibleFarmCells,farmTile,farmGround,farmStep,tutorialFarmId} from './island-map.js?v=cd7dcbc90a13';
+import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=cd7dcbc90a13';
+import {breeze,brushBend} from './island-breeze.js?v=cd7dcbc90a13';
+import {islandWeather} from './island-weather.js?v=cd7dcbc90a13';
+import {slopeLight} from './island-biomes.js?v=cd7dcbc90a13';
+import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=cd7dcbc90a13';
+import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=cd7dcbc90a13';
+import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=cd7dcbc90a13';
+import {cabinView,cabinCamera,closeFixture,inCabin} from './island-cabin.js?v=cd7dcbc90a13';
+import {IslandWater} from './island-water.js?v=cd7dcbc90a13';
+import {goods,phase,HOUR,activityVisible,farmLesson} from './island-state.js?v=cd7dcbc90a13';
 
 const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
   island-farmer-field island-farmer-garden-tools island-farmer-fishing island-farmer-shears island-farmer-wheat
@@ -147,10 +147,6 @@ export class IslandRenderer extends Renderer {
         }
       }});
     }
-    for (const [tx,ty] of [[110,231.7],[111.5,231.35],[113,231.4],[114.5,231.7],[116,232.05]]) {
-      const [x,y]=scale([tx,ty]);
-      if (visible(x,y)) queue.push({y,draw:()=>this.sprite('island-cel-fence',x,y,50,30)});
-    }
     for (const [tx,ty,id,w] of [
       [119.8,256.35,'island-cel-reeds',40],[116.1,259.6,'island-cel-reeds',65],[123.2,259.65,'island-cel-reeds',58],
       [125.1,260.25,'island-cel-reeds',61],[130.1,262.4,'island-cel-reeds',54],[140.2,253.25,'island-cel-produce',60],
@@ -173,7 +169,7 @@ export class IslandRenderer extends Renderer {
     for (const cell of visibleFarmCells(view,65)) {
       const {x,y,id}=cell;
       if (!visible(x,y,65) || !farmGround(cell,s.flags)) continue;
-      if (['hoe','shears'].includes(app.activeTool)&&!s.tractor.riding&&!s.afloat) grid.push(cell);
+      if ((['hoe','shears'].includes(app.activeTool)||farmLesson(s)==='grass')&&!s.tractor.riding&&!s.afloat) grid.push(cell);
       if (s.farm[id]==='tilled') customBeds.push(cell);
       if (!s.farm[id]&&cell.wild) {
         const grass={x,y:y+12,w:id===tutorialFarmId?55:35,id:'island-wind-grass',kind:'meadow',phase:x*.03,flip:x%3===0};
@@ -250,7 +246,7 @@ export class IslandRenderer extends Renderer {
     if (grid.length) {
       for (const cell of grid) {
         const picked=cell===app.hoeTarget;
-        const blocked=picked&&['tree','tractor'].includes(this.terrain.farmObstruction(cell,s)?.kind);
+        const blocked=picked&&['tree','tractor','bed'].includes(this.terrain.farmObstruction(cell,s)?.kind);
         const x=cell.x-farmStep.x/2,y=cell.y-farmStep.y/2;
         c.beginPath();c.roundRect(x+2,y+2,farmStep.x-4,farmStep.y-4,5);
         if (picked) {c.fillStyle=blocked?'#c163473e':'#ffd87645';c.fill();}

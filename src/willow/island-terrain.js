@@ -1,9 +1,9 @@
-import {TILE} from './content.js?v=d84868909e72';
-import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=d84868909e72';
-import {waterBody} from './island-water.js?v=d84868909e72';
-import {noise} from './scenery.js?v=d84868909e72';
+import {TILE} from './content.js?v=cd7dcbc90a13';
+import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=cd7dcbc90a13';
+import {waterBody} from './island-water.js?v=cd7dcbc90a13';
+import {noise} from './scenery.js?v=cd7dcbc90a13';
 import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, nearTrail,buildings, markers, signs, yards, clearings,fieldSites,treeKey,
-  contains, isSand, isWater, regionAt,farmCell,tutorialFarmId} from './island-map.js?v=d84868909e72';
+  contains, isSand, isWater, regionAt,farmCell,tutorialFarmId,overlapsLegacyPlot} from './island-map.js?v=cd7dcbc90a13';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
@@ -292,6 +292,7 @@ export class IslandTerrain {
   }
   farmObstruction(cell,s) {
     const {x,y}=cell;
+    if (overlapsLegacyPlot(cell,s.legacyFarm)) return {kind:'bed'};
     if (!s.tractor.riding&&Math.abs(s.tractor.x-x)<50&&Math.abs(s.tractor.y-y)<34) return {kind:'tractor'};
     const object=this.nearbyObstacles(x,y,77).find(p=>!(p.field&&s.fields[p.field])&&
       !s.groundCleared[treeKey(p)]&&Math.abs(p.x-x)<43&&Math.abs(p.y-y)<37&&

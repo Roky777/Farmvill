@@ -27,10 +27,11 @@ import {farmCells,farmCell,farmTile,farmStep,farmGround,nearTrail,tutorialFarmId
 import {workFarm,hoeAction,clearFarmGround,plotAction,collectLogs,sleep,farmLesson} from '../src/willow/island-state.js';
 
 const island=()=>({...newIsland(),wake:false});
+const legacyIsland=()=>({...island(),legacyFarm:{'wheat-bed':true,'carrot-bed':true}});
 const at=(s,id)=>Object.assign(s.player,{x:markerById[id].x,y:markerById[id].y});
 
 test('optional island missions pay once and keep their rewards across saves',()=>{
-  const s=island();
+  const s=legacyIsland();
   assert.equal(claimIslandMission(s,'picnic').ok,false);
   for (const id of ['wheat-bed','carrot-bed']) {
     const crop=markerById[id].crop;
@@ -120,7 +121,7 @@ test('starter cove contains the first loop and future landmarks are accessible o
 });
 
 test('a child can water both crops, take repeat catches, and make a new bed after the first sale',()=>{
-  const s=island();
+  const s=legacyIsland();
   at(s,'seed-basket');
   assert.ok(interact(s,'seed-basket').ok);
   assert.equal(interact(s,'seed-basket').ok,false);
@@ -157,7 +158,7 @@ test('a child can water both crops, take repeat catches, and make a new bed afte
 });
 
 test('the fish bucket and ripe crops preserve rewards when capacity is exhausted',()=>{
-  const s=island();
+  const s=legacyIsland();
   s.bag.sunnyfish=99;
   at(s,'cove-fish');
   const hook=castAt(s,'cove-fish');
@@ -282,7 +283,7 @@ test('a player can clear, till, plant, harvest and rearrange a saved custom farm
 });
 
 test('the first farming lesson requires shears, hoe, seed and water before a timed harvest',()=>{
-  const s=island(), plot=farmCell(tutorialFarmId);
+  const s=island(), plot=farmCells.find(cell=>cell.id!==tutorialFarmId&&farmGround(cell,{}));
   at(s,'seed-basket');
   assert.ok(interact(s,'seed-basket').ok);
   Object.assign(s.player,{x:plot.x,y:plot.y});
@@ -290,6 +291,8 @@ test('the first farming lesson requires shears, hoe, seed and water before a tim
   assert.equal(interact(s,plot.id,'wheat').ok,false);
   assert.ok(workFarm(s,plot.id,false,{tool:'shears'}).ok);
   assert.equal(farmLesson(s),'till');
+  assert.equal(s.lessonPlot,plot.id);
+  assert.equal(readIsland({getItem:()=>JSON.stringify(s)}).lessonPlot,plot.id);
   assert.equal(workFarm(s,plot.id,false,{tool:'shears'}).ok,false);
   assert.ok(workFarm(s,plot.id).ok);
   assert.equal(farmLesson(s),'sow');
@@ -303,6 +306,23 @@ test('the first farming lesson requires shears, hoe, seed and water before a tim
   assert.ok(loaded.farmLessonDone);
   tick(loaded,1);
   assert.equal(phase(loaded,plot.id),'ready');
+});
+
+test('new islands have no free beds at the old garden and older active crops remain harvestable',()=>{
+  const s=island();
+  assert.deepEqual(s.farm,{});
+  assert.deepEqual(s.beds,{});
+  at(s,'wheat-bed');
+  s.bag.wheatSeed=1;
+  assert.equal(interact(s,'wheat-bed','wheat').ok,false);
+  assert.equal(s.bag.wheatSeed,1);
+  delete s.legacyFarm;
+  s.beds['wheat-bed']={crop:'wheat',start:0,ready:1};
+  s.age=1;
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.ok(interact(loaded,'wheat-bed').ok);
+  assert.equal(loaded.bag.wheat,2);
+  assert.equal(loaded.legacyFarm['carrot-bed'],undefined);
 });
 
 test('custom farms can be made beyond the old farm areas without opening beaches or footpaths',()=>{
@@ -335,7 +355,7 @@ test('farm squares connect for rows and respect paths, gates, range, and midnigh
 });
 
 test('watering bare tilled soil costs energy once and planting starts growth immediately',()=>{
-  const s=island(), id='wheat-bed';
+  const s=legacyIsland(), id='wheat-bed';
   at(s,id);
   assert.equal(plotAction(s,id,'can'),'water');
   assert.ok(interact(s,id,undefined,'water').ok);
@@ -354,7 +374,7 @@ test('watering bare tilled soil costs energy once and planting starts growth imm
 });
 
 test('rain waters unlocked beds once, starts dry crops at the time rain arrived, and preserves energy',()=>{
-  const s=island(), id='wheat-bed', storm=rainStarts(s.day);
+  const s=legacyIsland(), id='wheat-bed', storm=rainStarts(s.day);
   const cell=farmCells.find(item=>item.id!==tutorialFarmId&&farmGround(item,s.flags));
   s.farm[cell.id]='tilled';
   at(s,id);
@@ -470,7 +490,7 @@ test('the rounded shore lookup matches the rendered land and pond polygons',()=>
 });
 
 test('the first bed can suggest and plant a seed the player actually has',()=>{
-  const s=island();
+  const s=legacyIsland();
   at(s,'wheat-bed');
   s.bag.carrotSeed=1;
   assert.equal(bedSeed(s,markerById['wheat-bed'],true),'carrot');

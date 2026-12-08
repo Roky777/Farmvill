@@ -1,4 +1,4 @@
-import {center, TILE} from './content.js?v=d84868909e72';
+import {center, TILE} from './content.js?v=cd7dcbc90a13';
 
 export const ISLAND_WIDTH = 576;
 export const ISLAND_HEIGHT = 432;
@@ -64,7 +64,6 @@ export function nearTrail(x,y,margin) {
 // Maintained ground around the busiest landmarks, in map tiles.
 export const yards = [
   {x:94.6,y:249.9,rx:2.5,ry:1.2},
-  {x:113,y:233.4,rx:4.8,ry:1.9},
   {x:143.5,y:253.8,rx:2.6,ry:1.15},
   {x:204,y:187.7,rx:3.9,ry:2.5},
 ];
@@ -137,6 +136,13 @@ export const markerById=Object.fromEntries(markers.map(m=>[m.id,m]));
 markerById['offshore-fish']=marker('offshore-fish','fish',[129,387],'Moonwater',
   {float:[131,387],catches:['moonfin','tidefish'],deep:{float:[134,387],catches:['moonfin','lanternray']}});
 export const start=center(markerById.cabin.tile);
+export const retiredPlots=new Set(['wheat-bed','carrot-bed']);
+export function overlapsLegacyPlot(cell,legacyFarm) {
+  return Object.keys(legacyFarm).some(id=>{
+    const plot=markerById[id];
+    return Math.abs(plot.x-cell.x)<60&&Math.abs(plot.y-cell.y)<37;
+  });
+}
 
 export function contains(x,y,poly) {
   let inside=false;
@@ -234,7 +240,7 @@ export function farmCell(id) {
   if (id!=='farm:'+col+','+row) return undefined;
   const x=(col+.5)*farmStep.x,y=(row+.5)*farmStep.y;
   if (x>=ISLAND_WIDTH*TILE||y>=ISLAND_HEIGHT*TILE||
-      nearTrail(x/TILE,y/TILE,1.55)||markers.some(m=>Math.abs(m.x-x)<47&&Math.abs(m.y-y)<35)||
+      nearTrail(x/TILE,y/TILE,1.55)||markers.some(m=>!retiredPlots.has(m.id)&&Math.abs(m.x-x)<47&&Math.abs(m.y-y)<35)||
       signs.some(({tile:[tx,ty]})=>Math.abs((tx+.5)*TILE-x)<42&&Math.abs((ty+.5)*TILE-y)<33)) {
     farmGrid.set(id,undefined);
     return undefined;
