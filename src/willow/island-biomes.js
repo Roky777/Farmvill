@@ -20,3 +20,24 @@ export function insidePatch(x,y,{x:cx,y:cy,rx,ry},margin=0) {
 }
 
 export const jungleAt=(x,y,region)=>region===1||junglePockets.some(patch=>insidePatch(x,y,patch));
+
+export const groundColors=['#568842','#346c50','#498253','#738f42'];
+const smooth=t=>t*t*(3-2*t);
+const clamp01=t=>Math.max(0,Math.min(1,t));
+
+// Curved, world-space ribbons give adjacent slopes the same sun and shadow,
+// even when they are rendered by different terrain chunks.
+export function slopeLight(x,y) {
+  const crest=y-x*.29+Math.sin(x/235)*57+Math.sin(x/489+y/381)*80;
+  return smooth(clamp01((Math.sin(crest/72)+.28)/1.04));
+}
+
+export function meadowCoverage(x,y,patches=meadows) {
+  let coverage=0;
+  for (const {x:cx,y:cy,rx,ry,tall} of patches) {
+    const px=(x-cx)/rx,py=(y-cy)/ry;
+    const radius=px*px+py*py;
+    coverage=Math.max(coverage,smooth(clamp01((1-radius)/.55))*(tall?.99:.9));
+  }
+  return coverage;
+}

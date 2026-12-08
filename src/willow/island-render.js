@@ -1,18 +1,19 @@
-import {Renderer} from './render.js?v=280f8a5f1a5c';
-import {noise} from './scenery.js?v=280f8a5f1a5c';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=280f8a5f1a5c';
-import {TILE} from './content.js?v=280f8a5f1a5c';
+import {Renderer} from './render.js?v=1b878f1f9ed7';
+import {noise} from './scenery.js?v=1b878f1f9ed7';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=1b878f1f9ed7';
+import {TILE} from './content.js?v=1b878f1f9ed7';
 import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody,fieldSites,treeKey,
-  farmCell,farmCells,farmTile,farmGround,farmStep} from './island-map.js?v=280f8a5f1a5c';
-import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=280f8a5f1a5c';
-import {breeze,brushBend} from './island-breeze.js?v=280f8a5f1a5c';
-import {islandWeather} from './island-weather.js?v=280f8a5f1a5c';
-import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=280f8a5f1a5c';
-import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=280f8a5f1a5c';
-import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=280f8a5f1a5c';
-import {cabinView,cabinCamera,closeFixture,inCabin} from './island-cabin.js?v=280f8a5f1a5c';
-import {IslandWater} from './island-water.js?v=280f8a5f1a5c';
-import {goods,phase,HOUR,activityVisible} from './island-state.js?v=280f8a5f1a5c';
+  farmCell,farmCells,farmTile,farmGround,farmStep} from './island-map.js?v=1b878f1f9ed7';
+import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=1b878f1f9ed7';
+import {breeze,brushBend} from './island-breeze.js?v=1b878f1f9ed7';
+import {islandWeather} from './island-weather.js?v=1b878f1f9ed7';
+import {slopeLight} from './island-biomes.js?v=1b878f1f9ed7';
+import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=1b878f1f9ed7';
+import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=1b878f1f9ed7';
+import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=1b878f1f9ed7';
+import {cabinView,cabinCamera,closeFixture,inCabin} from './island-cabin.js?v=1b878f1f9ed7';
+import {IslandWater} from './island-water.js?v=1b878f1f9ed7';
+import {goods,phase,HOUR,activityVisible} from './island-state.js?v=1b878f1f9ed7';
 
 const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
   island-farmer-field island-farmer-garden-tools island-farmer-fishing island-farmer-shears island-farmer-wheat
@@ -39,6 +40,7 @@ export class IslandRenderer extends Renderer {
     super(canvas,art);
     this.terrain=new IslandTerrain(art);
     this.water=new IslandWater(this.terrain);
+    this.meadowTints=new Map();
   }
   drawIsland(app,time) {
     const {ctx:c}=this, {s,view,focus,cast}=app;
@@ -783,7 +785,7 @@ export class IslandRenderer extends Renderer {
   }
   windPlant(plant,time,alpha=1,touch=0,gust=1) {
     const {id,x,y,w,kind,flip}=plant;
-    const img=this.art.get(id);
+    const img=meadowArt.includes(id)?this.meadowTint(id,x,y):this.art.get(id);
     if (!img) return;
     if (!time) {
       this.sprite(id,x,y,w,Infinity,alpha,flip,img);
@@ -812,6 +814,23 @@ export class IslandRenderer extends Renderer {
       c.drawImage(img,-w/2,-h,w,h);
     }
     c.restore();
+  }
+  meadowTint(id,x,y) {
+    const sun=slopeLight(x,y);
+    const grade=sun<.30?0:sun<.62?1:2;
+    const key=id+grade;
+    if (this.meadowTints.has(key)) return this.meadowTints.get(key);
+    const original=this.art.get(id);
+    if (!original) return null;
+    const sprite=document.createElement('canvas');
+    sprite.width=original.width;sprite.height=original.height;
+    const c=sprite.getContext('2d');
+    c.drawImage(original,0,0);
+    c.globalCompositeOperation='source-atop';
+    c.fillStyle=['#124d427a','#4683433f','#e3d71b2f'][grade];
+    c.fillRect(0,0,sprite.width,sprite.height);
+    this.meadowTints.set(key,sprite);
+    return sprite;
   }
   drawCast(cast,s,t,pose) {
     const c=this.ctx, [endX,endY]=cast.point;

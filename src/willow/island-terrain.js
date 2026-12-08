@@ -1,9 +1,9 @@
-import {TILE} from './content.js?v=280f8a5f1a5c';
-import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=280f8a5f1a5c';
-import {waterBody} from './island-water.js?v=280f8a5f1a5c';
-import {noise} from './scenery.js?v=280f8a5f1a5c';
+import {TILE} from './content.js?v=1b878f1f9ed7';
+import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=1b878f1f9ed7';
+import {waterBody} from './island-water.js?v=1b878f1f9ed7';
+import {noise} from './scenery.js?v=1b878f1f9ed7';
 import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, nearTrail,buildings, markers, signs, yards, clearings,fieldSites,treeKey,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=280f8a5f1a5c';
+  contains, isSand, isWater, regionAt} from './island-map.js?v=1b878f1f9ed7';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
@@ -11,6 +11,8 @@ const CACHE_LIMIT = 32;
 const STONE_REACH = 34;
 export const steppingStones=Array.from({length:6},(_,i)=>'island-flagstone-'+(i+1));
 export const meadowArt=['sungrass-short','sungrass-lime','sungrass-seed','sungrass-shade'].map(id=>'island-'+id);
+const LIGHT_SAMPLE=4;
+const lightColors=[[17,70,63],[43,103,48],[116,155,24],[197,210,39]];
 const falloff=(x,y,p,r)=>((x-p.x)/r)**2+((y-p.y)/(r*.69))**2;
 const scale = point => point.map(n=>n*TILE);
 const appearance = {
@@ -186,6 +188,8 @@ function foliageAt(cx,cy) {
 export class IslandTerrain {
   constructor(art) {
     this.art=art;
+    this.meadowLight=document.createElement('canvas');
+    this.meadowLight.width=this.meadowLight.height=CHUNK/LIGHT_SAMPLE;
     this.cache=new Map();
     this.geometryCache=new Map();
     this.land=bankPath(landBank);
@@ -212,6 +216,25 @@ export class IslandTerrain {
         this.stones.get(key).push(stone);
       }
     }
+  }
+  paintMeadowLight(c,x,y) {
+    const tx=x/TILE,ty=y/TILE,span=CHUNK/TILE;
+    const patches=meadows.filter(p=>p.x+p.rx>=tx&&p.x-p.rx<=tx+span&&p.y+p.ry>=ty&&p.y-p.ry<=ty+span);
+    if (!patches.length) return;
+    const canvas=this.meadowLight,width=canvas.width, light=canvas.getContext('2d');
+    const image=light.createImageData(width,width);
+    for (let row=0;row<width;row++) for (let col=0;col<width;col++) {
+      const px=x+(col+.5)*LIGHT_SAMPLE,py=y+(row+.5)*LIGHT_SAMPLE;
+      const coverage=meadowCoverage(px/TILE,py/TILE,patches);
+      if (!coverage) continue;
+      const sun=slopeLight(px,py)*3, index=Math.min(2,Math.floor(sun)), mix=sun-index;
+      const a=lightColors[index],b=lightColors[index+1], i=(row*width+col)*4;
+      const texture=Math.sin(py*.32+px*.12)*2+(noise(px,py)-.5)*6;
+      for (let channel=0;channel<3;channel++) image.data[i+channel]=a[channel]+(b[channel]-a[channel])*mix+texture;
+      image.data[i+3]=255*coverage;
+    }
+    light.putImageData(image,0,0);
+    c.drawImage(canvas,x,y,CHUNK,CHUNK);
   }
   prepare(view) {
     const {x,y,width,height}=view, tiles=[];
@@ -278,35 +301,20 @@ export class IslandTerrain {
     for (const [w,color] of [[78,'#4a9ed7'],[49,'#61c8de'],[23,'#88e1e2'],[7,'#d5fff1']]) {
       paint(c,this.land,null,w,color);
     }
-    paint(c,this.land,'#a1d376');
+    paint(c,this.land,groundColors[0]);
     c.save();c.clip(this.land);
-    this.regions.forEach((path,i)=>paint(c,path,regions[i].color,4,regions[i].color));
+    this.regions.forEach((path,i)=>paint(c,path,groundColors[i],4,groundColors[i]));
     for (let gy=row-1;gy<=row+1;gy++) for (let gx=col-1;gx<=col+1;gx++) {
       for (let i=0;i<13;i++) {
         const px=(gx+noise(i,gx*81+9))*CHUNK,py=(gy+noise(i,gy*65+19))*CHUNK;
         const r=62+noise(i,gx+gy+12)*130;
         if (px+r<x || px-r>x+CHUNK || py+r<y || py-r>y+CHUNK) continue;
         const glow=c.createRadialGradient(px,py,0,px,py,r);
-        glow.addColorStop(0,i%2?'#ffedb640':'#397d6b3b');glow.addColorStop(1,'#ffffff00');
+        glow.addColorStop(0,i%2?'#dbc94e39':'#154d493d');glow.addColorStop(1,'#ffffff00');
         oval(c,px,py,r,r*.72,glow);
       }
     }
-    for (const patch of meadows) {
-      const [mx,my]=scale([patch.x,patch.y]),rx=patch.rx*TILE,ry=patch.ry*TILE;
-      if (mx+rx<x||mx-rx>x+CHUNK||my+ry<y||my-ry>y+CHUNK) continue;
-      const sheen=c.createRadialGradient(mx,my,0,mx,my,rx);
-      sheen.addColorStop(0,'#d6ed946c');sheen.addColorStop(.54,'#aacb6559');sheen.addColorStop(1,'#679e7b00');
-      oval(c,mx,my,rx,ry,sheen,-.09);
-      // The warm ridges and cool hollows continue across chunk edges.
-      for (const [offset,width,color] of [[-.39,.28,'#34765f54'],[-.08,.21,'#f7df8169'],[.26,.24,'#4984524f'],[.48,.16,'#e1ed8c5e']]) {
-        const lx=mx+offset*rx*.32,ly=my+offset*ry;
-        c.save();c.translate(lx,ly);c.rotate(-.20+offset*.16);c.scale(rx*.84,ry*width*1.35);
-        const light=c.createRadialGradient(0,0,0,0,0,1);
-        light.addColorStop(0,color);light.addColorStop(.37,color);light.addColorStop(1,'#ffffff00');
-        oval(c,0,0,1,1,light);
-        c.restore();
-      }
-    }
+    this.paintMeadowLight(c,x,y);
     for (let sy=row-1;sy<=row+1;sy++) for (let sx=col-1;sx<=col+1;sx++) {
       const trees=sx===col&&sy===row?entries.plants:canopyAt(sx,sy);
       for (const plant of trees) {
