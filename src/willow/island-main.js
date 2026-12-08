@@ -1,21 +1,21 @@
-import {Art,artURL} from './art.js?v=258f4564df77';
-import {Sound} from './audio.js?v=258f4564df77';
-import {clamp,joystick,worldPoint} from './engine.js?v=258f4564df77';
-import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=258f4564df77';
-import {IslandRenderer,islandArt} from './island-render.js?v=258f4564df77';
+import {Art,artURL} from './art.js?v=cf5ae656b274';
+import {Sound} from './audio.js?v=cf5ae656b274';
+import {clamp,joystick,worldPoint} from './engine.js?v=cf5ae656b274';
+import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=cf5ae656b274';
+import {IslandRenderer,islandArt} from './island-render.js?v=cf5ae656b274';
 import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,fishingWaterBody,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED,fieldSites,treeKey,
-  farmCell,farmTile,farmGround} from './island-map.js?v=258f4564df77';
-import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=258f4564df77';
-import {requestStatus,requests} from './island-requests.js?v=258f4564df77';
-import {cabinCamera,cabinStart,cabinWalkable,closeFixture,tappedFixture,inCabin,wakeDuration} from './island-cabin.js?v=258f4564df77';
-import {islandWeather} from './island-weather.js?v=258f4564df77';
-import {drawOverview} from './island-overview.js?v=258f4564df77';
-import {islandMissions} from './island-missions.js?v=258f4564df77';
-import {tractorWalkable,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=258f4564df77';
-import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=258f4564df77';
-import {walkTo} from './island-walk.js?v=258f4564df77';
+  farmCell,farmTile,farmGround} from './island-map.js?v=cf5ae656b274';
+import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=cf5ae656b274';
+import {requestStatus,requests} from './island-requests.js?v=cf5ae656b274';
+import {cabinCamera,cabinStart,cabinWalkable,closeFixture,tappedFixture,inCabin,wakeDuration} from './island-cabin.js?v=cf5ae656b274';
+import {islandWeather} from './island-weather.js?v=cf5ae656b274';
+import {drawOverview} from './island-overview.js?v=cf5ae656b274';
+import {islandMissions} from './island-missions.js?v=cf5ae656b274';
+import {tractorWalkable,tractorStep,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=cf5ae656b274';
+import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=cf5ae656b274';
+import {walkTo} from './island-walk.js?v=cf5ae656b274';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,bedSeed,fieldWork,newIsland,readIsland,castFromShore,reel,interact,completeRequest,returnToBed,toolKit,hoeAction,workFarm,clearFarmGround,plotAction,collectLogs,claimIslandMission,farmLesson,
-  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=258f4564df77';
+  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=cf5ae656b274';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -640,14 +640,18 @@ export class IslandGame {
     const speed=indoors?190:this.s.afloat?155:driving?this.driveSpeed:WALK_SPEED;
     const before={x:p.x,y:p.y}, factor=Math.min(stepLimit,delta*speed/1000/Math.max(1,Math.hypot(dx,dy)));
     const x=p.x+dx*factor,y=p.y+dy*factor;
-    if (canWalk(x,y,this.s.flags)) { p.x=x;p.y=y; }
+    if (driving) {
+      const next=tractorStep(before,dx*factor,dy*factor,
+        (px,py)=>canWalk(px,py,this.s.flags),stepLimit===Infinity);
+      p.x=next.x;p.y=next.y;
+    } else if (canWalk(x,y,this.s.flags)) { p.x=x;p.y=y; }
     else {
       if (canWalk(x,p.y,this.s.flags)) p.x=x;
       if (canWalk(p.x,y,this.s.flags)) p.y=y;
     }
     const movedX=p.x-before.x,movedY=p.y-before.y;
     this.moving=movedX!==0||movedY!==0;
-    p.facing=this.moving?farmerHeading(movedX,movedY,p.facing):farmerHeading(dx,dy,p.facing);
+    p.facing=this.moving&&!driving?farmerHeading(movedX,movedY,p.facing):farmerHeading(dx,dy,p.facing);
     if (!this.moving) { this.route=[];this.driveSpeed=0; }
     else {
       if (effect) effect.interrupted=true;

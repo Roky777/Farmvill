@@ -1,14 +1,15 @@
-import {TILE} from './content.js?v=258f4564df77';
-import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=258f4564df77';
-import {waterBody} from './island-water.js?v=258f4564df77';
-import {noise} from './scenery.js?v=258f4564df77';
+import {TILE} from './content.js?v=cf5ae656b274';
+import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=cf5ae656b274';
+import {waterBody} from './island-water.js?v=cf5ae656b274';
+import {noise} from './scenery.js?v=cf5ae656b274';
 import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, nearTrail,buildings, markers, signs, yards, clearings,fieldSites,treeKey,
-  contains, isSand, isWater, regionAt,farmCell,tutorialFarmId,overlapsLegacyPlot} from './island-map.js?v=258f4564df77';
+  contains, isSand, isWater, regionAt,farmCell,tutorialFarmId,overlapsLegacyPlot} from './island-map.js?v=cf5ae656b274';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
 const CACHE_LIMIT = 32;
 const STONE_REACH = 34;
+const BOULDER_WIDTH = 42;
 export const steppingStones=Array.from({length:6},(_,i)=>'island-flagstone-'+(i+1));
 export const meadowArt=['sungrass-short','sungrass-lime','sungrass-seed','sungrass-shade'].map(id=>'island-'+id);
 const LIGHT_SAMPLE=4;
@@ -315,13 +316,23 @@ export class IslandTerrain {
   }
   blocks(x,y,chopped,vehicle=false,from,fields={},groundCleared={}) {
     return this.nearbyObstacles(x,y,46).some(p=>{
-      if (p.field&&fields[p.field]||groundCleared[treeKey(p)]) return false;
-      const stump=chopped[treeKey(p)]===3;
-      const r=p.kind==='tree'?(stump?11:14+p.w*.065):p.w*.34+3;
-      const reach=r+(vehicle?10:5);
+      if (p.kind==='rock'&&p.w<BOULDER_WIDTH) return false;
+      const key=treeKey(p);
+      if (p.field&&fields[p.field]||groundCleared[key]) return false;
+      const r=p.kind==='tree'?(chopped[key]===3?9:12+p.w*.052):p.w*.32;
+      const reach=r+(vehicle?4:2);
       const next=falloff(x,y,p,reach);
       return next<1&&(!from||next<falloff(from.x,from.y,p,reach));
     });
+  }
+  tractorBump(x,y,groundCleared) {
+    let rise=0;
+    for (const rock of this.nearbyObstacles(x,y,25)) {
+      if (rock.kind!=='rock'||rock.w>=BOULDER_WIDTH||groundCleared[treeKey(rock)]) continue;
+      const proximity=Math.max(0,1-falloff(x,y,rock,rock.w*.65));
+      rise=Math.max(rise,proximity*proximity*2.5);
+    }
+    return rise;
   }
   chunk(col,row) {
     const key=col+','+row, cached=this.cache.get(key);

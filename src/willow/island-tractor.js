@@ -1,5 +1,5 @@
-import {TILE} from './content.js?v=258f4564df77';
-import {jetty,walkable} from './island-map.js?v=258f4564df77';
+import {TILE} from './content.js?v=cf5ae656b274';
+import {jetty,walkable} from './island-map.js?v=cf5ae656b274';
 
 export const tractorHome={x:91.7*TILE,y:253.6*TILE,facing:'southeast',riding:false};
 export const TRACTOR_SPEED=232;
@@ -7,8 +7,25 @@ export const tractorArt=['east','southeast','south','northeast','north'].map(dir
 
 export function tractorWalkable(x,y,flags) {
   if (x/TILE>=jetty[0]-.28 && x/TILE<=jetty[2]+.28 && y/TILE>=jetty[1]-.22 && y/TILE<=jetty[3]+.3) return false;
-  return walkable(x-7,y,flags)&&walkable(x+7,y,flags)&&
+  return walkable(x,y,flags)&&walkable(x-7,y,flags)&&walkable(x+7,y,flags)&&
     walkable(x,y-4,flags)&&walkable(x,y+4,flags);
+}
+
+const steeringAngles=[30,-30,55,-55].map(angle=>{
+  const radians=angle*Math.PI/180;
+  return [Math.cos(radians),Math.sin(radians)];
+});
+
+export function tractorStep(from,dx,dy,canDrive,assist) {
+  const sweep=dx*dx+dy*dy>49;
+  const canMove=(x,y)=>canDrive(from.x+x,from.y+y)&&
+    (!sweep||canDrive(from.x+x/2,from.y+y/2));
+  if (canMove(dx,dy)) return {x:from.x+dx,y:from.y+dy};
+  if (assist) for (const [cos,sin] of steeringAngles) {
+    const x=dx*cos-dy*sin, y=dy*cos+dx*sin;
+    if (canMove(x,y)) return {x:from.x+x,y:from.y+y};
+  }
+  return from;
 }
 
 export function nearTractor(player,tractor,flags) {

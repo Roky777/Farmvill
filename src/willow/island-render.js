@@ -1,19 +1,19 @@
-import {Renderer} from './render.js?v=258f4564df77';
-import {noise} from './scenery.js?v=258f4564df77';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=258f4564df77';
-import {TILE} from './content.js?v=258f4564df77';
+import {Renderer} from './render.js?v=cf5ae656b274';
+import {noise} from './scenery.js?v=cf5ae656b274';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=cf5ae656b274';
+import {TILE} from './content.js?v=cf5ae656b274';
 import {buildings, markers, markerById, signs, jetty, isWater, regionAt, regions, available, openRegion,fishingWaterBody,fieldSites,treeKey,
-  farmCell,visibleFarmCells,farmTile,farmGround,farmStep,tutorialFarmId} from './island-map.js?v=258f4564df77';
-import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=258f4564df77';
-import {breeze,brushBend} from './island-breeze.js?v=258f4564df77';
-import {islandWeather} from './island-weather.js?v=258f4564df77';
-import {slopeLight} from './island-biomes.js?v=258f4564df77';
-import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=258f4564df77';
-import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=258f4564df77';
-import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=258f4564df77';
-import {cabinView,cabinCamera,cabinStart,cabinPillow,wakeDuration,cabinFarmerScale,closeFixture,inCabin} from './island-cabin.js?v=258f4564df77';
-import {IslandWater} from './island-water.js?v=258f4564df77';
-import {goods,phase,HOUR,activityVisible,farmLesson} from './island-state.js?v=258f4564df77';
+  farmCell,visibleFarmCells,farmTile,farmGround,farmStep,tutorialFarmId} from './island-map.js?v=cf5ae656b274';
+import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=cf5ae656b274';
+import {breeze,brushBend} from './island-breeze.js?v=cf5ae656b274';
+import {islandWeather} from './island-weather.js?v=cf5ae656b274';
+import {slopeLight} from './island-biomes.js?v=cf5ae656b274';
+import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=cf5ae656b274';
+import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=cf5ae656b274';
+import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=cf5ae656b274';
+import {cabinView,cabinCamera,cabinStart,cabinPillow,wakeDuration,cabinFarmerScale,closeFixture,inCabin} from './island-cabin.js?v=cf5ae656b274';
+import {IslandWater} from './island-water.js?v=cf5ae656b274';
+import {goods,phase,HOUR,activityVisible,farmLesson} from './island-state.js?v=cf5ae656b274';
 
 const sceneArt=`island-room-morning island-farmer-sleeping island-farmer-bedside island-cabin-wake
   island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
@@ -279,7 +279,10 @@ export class IslandRenderer extends Renderer {
       queue.push({y:parked.y,draw:()=>this.drawTractor(parked,false,0,app.tractorTravel)});
     }
     queue.push({y,draw:()=>{
-      if (parked.riding) this.drawTractor(s.player,true,t&&app.moving?t:0,app.tractorTravel);
+      if (parked.riding) {
+        const bump=t?this.terrain.tractorBump(s.player.x,s.player.y,s.groundCleared):0;
+        this.drawTractor(s.player,true,t&&app.moving?t:0,app.tractorTravel,bump);
+      }
       else if (s.afloat) {
         const bob=t?Math.sin(t/660)*2:0;
         if (app.moving) {
@@ -499,7 +502,7 @@ export class IslandRenderer extends Renderer {
     c.beginPath();c.roundRect(x,y,w,h,14);c.stroke();
     this.label(deep?'Deep water':'Near the surface',x+w/2,y+h-12,{size:13,background:'#1e4663'});
   }
-  drawTractor(point,riding,time=0,travel=0) {
+  drawTractor(point,riding,time=0,travel=0,bump=0) {
     const {x,y,facing}=point,c=this.ctx;
     const steering=tractorPose(point), art=this.art.get(steering.id);
     const factor=Math.min(90/art.width,81/art.height);
@@ -514,7 +517,7 @@ export class IslandRenderer extends Renderer {
         'rgba(238,218,180,'+(.33*(1-k))+')');
     }
     c.save();
-    c.translate(x,y+bounce);c.scale(steering.flip?-factor:factor,factor);
+    c.translate(x,y+bounce-bump);c.scale(steering.flip?-factor:factor,factor);
     c.translate(-art.width/2,-art.height);
     c.drawImage(art,0,0);
     if (riding) {

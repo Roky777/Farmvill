@@ -9,6 +9,7 @@ import {islandMissions} from '../src/willow/island-missions.js';
 import {claimIslandMission} from '../src/willow/island-state.js';
 import {rainStarts} from '../src/willow/island-weather.js';
 import {islandArt} from '../src/willow/island-render.js';
+import {IslandTerrain} from '../src/willow/island-terrain.js';
 import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration,farmerPoint,farmerScale,toolTip,toolContact} from '../src/willow/island-farmer.js';
 import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,waterBody,fishingWaterBody,trails,WALK_SPEED,landBank,inlandBanks,fieldSites} from '../src/willow/island-map.js';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat,bedSeed,returnToBed,fieldWork} from '../src/willow/island-state.js';
@@ -18,7 +19,7 @@ import {requestStatus} from '../src/willow/island-requests.js';
 import {castFromShore,completeRequest} from '../src/willow/island-state.js';
 import {cabinFixtures,cabinStart,cabinWalkable,cabinCamera,cabinView,cabinFarmerScale} from '../src/willow/island-cabin.js';
 import {enterCabin,restInCabin,moveChestStack} from '../src/willow/island-state.js';
-import {tractorHome,tractorArt,tractorWalkable,tractorPose,wheelTurn} from '../src/willow/island-tractor.js';
+import {tractorHome,tractorArt,tractorWalkable,tractorPose,tractorStep,wheelTurn} from '../src/willow/island-tractor.js';
 import {toggleTractor} from '../src/willow/island-state.js';
 import {offshore,boatWalkable} from '../src/willow/island-expedition.js';
 import {makeBait,dockUpgrade,sailExpedition,turnInExpedition,chopTree} from '../src/willow/island-state.js';
@@ -943,6 +944,37 @@ test('the tractor stays on land and uses the open river crossing',()=>{
     assert.match(pose.riderId,/^island-tractor-rider-/);
     assert.ok(pose.rider.every(Number.isFinite));
   }
+});
+
+test('small rocks give the tractor a soft bump while solid obstacles keep a tight footprint',()=>{
+  const rock={x:100,y:100,w:34,kind:'rock'};
+  const tree={x:200,y:100,w:138,kind:'tree'};
+  const boulder={x:300,y:100,w:58,kind:'rock'};
+  const terrain=Object.create(IslandTerrain.prototype);
+  terrain.nearbyObstacles=(x,y,reach)=>[rock,tree,boulder].filter(p=>Math.hypot(p.x-x,p.y-y)<reach);
+
+  assert.equal(terrain.blocks(100,100,{},true),false);
+  assert.equal(terrain.blocks(100,100,{}),false);
+  assert.ok(terrain.tractorBump(100,100,{})>terrain.tractorBump(111,100,{}));
+  assert.equal(terrain.tractorBump(100,100,{'100,100':true}),0);
+  assert.equal(terrain.tractorBump(300,100,{}),0);
+  assert.equal(terrain.blocks(300,100,{},true),true);
+  assert.equal(terrain.blocks(200,100,{},true),true);
+  assert.equal(terrain.blocks(226,100,{},true),false);
+  assert.equal(terrain.blocks(200,100,{'200,100':3},true),true);
+  assert.equal(terrain.blocks(214,100,{'200,100':3},true),false);
+  assert.equal(terrain.blocks(216,100,{},true,tree),false);
+});
+
+test('manual tractor steering glances off edges and still respects solid boundaries',()=>{
+  const from={x:0,y:0};
+  const canDrive=(x,y)=>x<3||y>1;
+  assert.deepEqual(tractorStep(from,2,0,canDrive,true),{x:2,y:0});
+  const glancing=tractorStep(from,4,0,canDrive,true);
+  assert.ok(glancing.x>0&&glancing.y>1&&canDrive(glancing.x,glancing.y));
+  assert.deepEqual(tractorStep(from,4,0,canDrive,false),from);
+  assert.deepEqual(tractorStep(from,10,0,x=>x<4||x>6,true),from);
+  assert.deepEqual(tractorStep(from,4,0,x=>x<1,true),from);
 });
 
 test('dismounting skips blocked exits and leaves the tractor riding if they are all blocked',()=>{

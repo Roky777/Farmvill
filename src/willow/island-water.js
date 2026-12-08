@@ -1,8 +1,8 @@
-import {TILE} from './content.js?v=258f4564df77';
-import {markers,waters,outline,crossing,fishingDecks,waterBody} from './island-map.js?v=258f4564df77';
-import {fishingPoint} from './island-state.js?v=258f4564df77';
-import {noise} from './scenery.js?v=258f4564df77';
-import {breezeCycle,phaseAngle} from './island-breeze.js?v=258f4564df77';
+import {TILE} from './content.js?v=cf5ae656b274';
+import {markers,waters,outline,crossing,fishingDecks,waterBody} from './island-map.js?v=cf5ae656b274';
+import {fishingPoint} from './island-state.js?v=cf5ae656b274';
+import {noise} from './scenery.js?v=cf5ae656b274';
+import {breezeCycle,phaseAngle} from './island-breeze.js?v=cf5ae656b274';
 
 const ponds=new Set(['pond-fish','lily-fish','fern-fish']);
 const lilyOffsets=[[-162,52],[-94,120],[120,57],[211,134],[282,226]];
