@@ -1,5 +1,5 @@
-import {TILE} from './content.js?v=0aa12ea99ca4';
-import {inside,maps} from './maps.js?v=0aa12ea99ca4';
+import {TILE} from './content.js?v=80a5ad2ab6f0';
+import {inside,maps} from './maps.js?v=80a5ad2ab6f0';
 
 const areas={
   farm:{

@@ -16,7 +16,7 @@ import {SAVE,HOUR,BEDTIME,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tic
 import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from '../src/willow/island-angling.js';
 import {requestStatus} from '../src/willow/island-requests.js';
 import {castFromShore,completeRequest} from '../src/willow/island-state.js';
-import {cabinFixtures,cabinStart,cabinWalkable,cabinCamera,cabinView,cabinPillow,morningCamera} from '../src/willow/island-cabin.js';
+import {cabinFixtures,cabinStart,cabinWalkable,cabinCamera,cabinView} from '../src/willow/island-cabin.js';
 import {enterCabin,restInCabin,moveChestStack} from '../src/willow/island-state.js';
 import {tractorHome,tractorArt,tractorWalkable,tractorPose,wheelTurn} from '../src/willow/island-tractor.js';
 import {toggleTractor} from '../src/willow/island-state.js';
@@ -870,24 +870,14 @@ test('the cabin has walkable routes to all furnishings and blocks the beds and c
   assert.equal(cabinWalkable(495,497),false);
 });
 
-test('the cabin fills landscape aspect ratios at the correct scale and keeps the farmer in view',()=>{
+test('the cabin is centered and the whole room fits inside the landscape view',()=>{
   for (const aspect of [4/3,16/9,2.15,3.2]) {
-    for (const room of [cabinStart,...cabinFixtures]) {
-      const view=cabinCamera(room,aspect);
-      assert.ok(Math.abs(view.width/view.height-aspect)<1e-9);
-      assert.ok(view.x>=0&&view.y>=0&&view.x+view.width<=cabinView.width+1e-9);
-      assert.ok(view.y+view.height<=cabinView.height+1e-9);
-      assert.ok(room.x>view.x&&room.x<view.x+view.width&&room.y>view.y&&room.y<view.y+view.height);
-    }
-  }
-});
-
-test('the morning camera keeps the sleeping farmer visible before settling at the bedside',()=>{
-  for (const aspect of [4/3,16/9,2.2,2.9,3.2]) {
-    const opening=morningCamera(cabinStart,aspect,0);
-    assert.ok(cabinPillow.x>opening.x&&cabinPillow.x<opening.x+opening.width);
-    assert.ok(cabinPillow.y>opening.y&&cabinPillow.y<opening.y+opening.height);
-    assert.deepEqual(morningCamera(cabinStart,aspect,1),cabinCamera(cabinStart,aspect));
+    const view=cabinCamera(aspect);
+    assert.ok(Math.abs(view.width/view.height-aspect)<1e-9);
+    assert.equal(view.x,(cabinView.width-view.width)/2);
+    assert.equal(view.y,(cabinView.height-view.height)/2);
+    const roomCoverage=Math.max(cabinView.width/view.width,cabinView.height/view.height);
+    assert.ok(roomCoverage>=.8&&roomCoverage<=.85);
   }
 });
 

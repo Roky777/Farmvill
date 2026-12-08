@@ -3,24 +3,13 @@ export const cabinStart={x:303,y:272,facing:'south'};
 export const cabinDoor={x:495,y:454,facing:'north'};
 export const cabinPillow={x:201,y:116};
 export const wakeDuration=1080;
-export const cabinFarmerScale=1.10;
+export const cabinFarmerScale=.98;
 export const inCabin=s=>s.wake||s.indoors===true;
 
-export function cabinCamera(room,aspect) {
-  const width=Math.min(cabinView.width,cabinView.height*aspect);
+export function cabinCamera(aspect) {
+  const width=Math.max(cabinView.width,cabinView.height*aspect)/.84;
   const height=width/aspect;
-  const {x,y}=room;
-  const centerX=Math.max(x-width*.33,Math.min(x+width*.33,500));
-  const centerY=Math.max(y-height*.33,Math.min(y+height*.33,320));
-  return {width,height,x:Math.max(0,Math.min(cabinView.width-width,centerX-width/2)),
-    y:Math.max(0,Math.min(cabinView.height-height,centerY-height/2,y-150))};
-}
-export function morningCamera(room,aspect,progress) {
-  const blend=progress*progress*(3-2*progress);
-  return cabinCamera({
-    x:cabinPillow.x+(room.x-cabinPillow.x)*blend,
-    y:cabinPillow.y+(room.y-cabinPillow.y)*blend,
-  },aspect);
+  return {width,height,x:(cabinView.width-width)/2,y:(cabinView.height-height)/2};
 }
 
 export const cabinFixtures=[
