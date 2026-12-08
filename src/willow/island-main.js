@@ -1,21 +1,21 @@
-import {Art,artURL} from './art.js?v=80a5ad2ab6f0';
-import {Sound} from './audio.js?v=80a5ad2ab6f0';
-import {clamp,joystick,worldPoint} from './engine.js?v=80a5ad2ab6f0';
-import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=80a5ad2ab6f0';
-import {IslandRenderer,islandArt} from './island-render.js?v=80a5ad2ab6f0';
+import {Art,artURL} from './art.js?v=b59d47c9eca9';
+import {Sound} from './audio.js?v=b59d47c9eca9';
+import {clamp,joystick,worldPoint} from './engine.js?v=b59d47c9eca9';
+import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=b59d47c9eca9';
+import {IslandRenderer,islandArt} from './island-render.js?v=b59d47c9eca9';
 import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,fishingWaterBody,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED,fieldSites,treeKey,
-  farmCell,farmTile,farmGround} from './island-map.js?v=80a5ad2ab6f0';
-import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=80a5ad2ab6f0';
-import {requestStatus,requests} from './island-requests.js?v=80a5ad2ab6f0';
-import {cabinCamera,cabinStart,cabinWalkable,closeFixture,tappedFixture,inCabin,wakeDuration} from './island-cabin.js?v=80a5ad2ab6f0';
-import {islandWeather} from './island-weather.js?v=80a5ad2ab6f0';
-import {drawOverview} from './island-overview.js?v=80a5ad2ab6f0';
-import {islandMissions} from './island-missions.js?v=80a5ad2ab6f0';
-import {tractorWalkable,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=80a5ad2ab6f0';
-import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=80a5ad2ab6f0';
-import {walkTo} from './island-walk.js?v=80a5ad2ab6f0';
+  farmCell,farmTile,farmGround} from './island-map.js?v=b59d47c9eca9';
+import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=b59d47c9eca9';
+import {requestStatus,requests} from './island-requests.js?v=b59d47c9eca9';
+import {cabinCamera,cabinStart,cabinWalkable,closeFixture,tappedFixture,inCabin,wakeDuration} from './island-cabin.js?v=b59d47c9eca9';
+import {islandWeather} from './island-weather.js?v=b59d47c9eca9';
+import {drawOverview} from './island-overview.js?v=b59d47c9eca9';
+import {islandMissions} from './island-missions.js?v=b59d47c9eca9';
+import {tractorWalkable,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=b59d47c9eca9';
+import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=b59d47c9eca9';
+import {walkTo} from './island-walk.js?v=b59d47c9eca9';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,bedSeed,fieldWork,newIsland,readIsland,castFromShore,reel,interact,completeRequest,returnToBed,toolKit,hoeAction,workFarm,clearFarmGround,plotAction,collectLogs,claimIslandMission,farmLesson,
-  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=80a5ad2ab6f0';
+  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=b59d47c9eca9';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -320,7 +320,7 @@ export class IslandGame {
     this.rodApproach=false;
     this.route=[];
     if (inCabin(this.s)) {
-      const point=worldPoint(this.canvas,cabinCamera(this.aspect??16/9),event), fixture=tappedFixture(point);
+      const point=worldPoint(this.canvas,cabinCamera(this.view),event), fixture=tappedFixture(point);
       if (fixture && closeFixture(this.s.room)===fixture) return this.useFixture(fixture);
       this.route=walkTo(this.s.room,fixture??point,null,cabinWalkable);
       this.cabinTarget=this.route.length?fixture:null;
@@ -395,6 +395,7 @@ export class IslandGame {
     enterCabin(this.s);
     this.cast=null;this.casting=null;this.effect=null;
     this.resetInput();
+    this.updateView(true);
     this.sound.sync(this.s.settings,'farm');
     this.flashScene();
     this.save();

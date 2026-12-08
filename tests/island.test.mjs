@@ -9,14 +9,14 @@ import {islandMissions} from '../src/willow/island-missions.js';
 import {claimIslandMission} from '../src/willow/island-state.js';
 import {rainStarts} from '../src/willow/island-weather.js';
 import {islandArt} from '../src/willow/island-render.js';
-import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration,farmerPoint,toolTip,toolContact} from '../src/willow/island-farmer.js';
+import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration,farmerPoint,farmerScale,toolTip,toolContact} from '../src/willow/island-farmer.js';
 import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,waterBody,fishingWaterBody,trails,WALK_SPEED,landBank,inlandBanks,fieldSites} from '../src/willow/island-map.js';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat,bedSeed,returnToBed,fieldWork} from '../src/willow/island-state.js';
 
 import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from '../src/willow/island-angling.js';
 import {requestStatus} from '../src/willow/island-requests.js';
 import {castFromShore,completeRequest} from '../src/willow/island-state.js';
-import {cabinFixtures,cabinStart,cabinWalkable,cabinCamera,cabinView} from '../src/willow/island-cabin.js';
+import {cabinFixtures,cabinStart,cabinWalkable,cabinCamera,cabinView,cabinFarmerScale} from '../src/willow/island-cabin.js';
 import {enterCabin,restInCabin,moveChestStack} from '../src/willow/island-state.js';
 import {tractorHome,tractorArt,tractorWalkable,tractorPose,wheelTurn} from '../src/willow/island-tractor.js';
 import {toggleTractor} from '../src/willow/island-state.js';
@@ -870,14 +870,15 @@ test('the cabin has walkable routes to all furnishings and blocks the beds and c
   assert.equal(cabinWalkable(495,497),false);
 });
 
-test('the cabin is centered and the whole room fits inside the landscape view',()=>{
-  for (const aspect of [4/3,16/9,2.15,3.2]) {
-    const view=cabinCamera(aspect);
+test('the cabin fits the landscape view and matches the outdoor farmer size',()=>{
+  for (const [aspect,height] of [[4/3,435],[16/9,560],[2.15,458],[3.2,435]]) {
+    const island={width:height*aspect,height};
+    const view=cabinCamera(island);
     assert.ok(Math.abs(view.width/view.height-aspect)<1e-9);
     assert.equal(view.x,(cabinView.width-view.width)/2);
     assert.equal(view.y,(cabinView.height-view.height)/2);
-    const roomCoverage=Math.max(cabinView.width/view.width,cabinView.height/view.height);
-    assert.ok(roomCoverage>=.8&&roomCoverage<=.85);
+    assert.ok(view.width>cabinView.width&&view.height>cabinView.height);
+    assert.ok(Math.abs(cabinFarmerScale/view.height-farmerScale/island.height)<1e-9);
   }
 });
 

@@ -1,19 +1,19 @@
-import {Renderer} from './render.js?v=80a5ad2ab6f0';
-import {noise} from './scenery.js?v=80a5ad2ab6f0';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=80a5ad2ab6f0';
-import {TILE} from './content.js?v=80a5ad2ab6f0';
+import {Renderer} from './render.js?v=b59d47c9eca9';
+import {noise} from './scenery.js?v=b59d47c9eca9';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=b59d47c9eca9';
+import {TILE} from './content.js?v=b59d47c9eca9';
 import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody,fieldSites,treeKey,
-  farmCell,visibleFarmCells,farmTile,farmGround,farmStep,tutorialFarmId} from './island-map.js?v=80a5ad2ab6f0';
-import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=80a5ad2ab6f0';
-import {breeze,brushBend} from './island-breeze.js?v=80a5ad2ab6f0';
-import {islandWeather} from './island-weather.js?v=80a5ad2ab6f0';
-import {slopeLight} from './island-biomes.js?v=80a5ad2ab6f0';
-import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=80a5ad2ab6f0';
-import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=80a5ad2ab6f0';
-import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=80a5ad2ab6f0';
-import {cabinView,cabinCamera,cabinStart,cabinPillow,wakeDuration,cabinFarmerScale,closeFixture,inCabin} from './island-cabin.js?v=80a5ad2ab6f0';
-import {IslandWater} from './island-water.js?v=80a5ad2ab6f0';
-import {goods,phase,HOUR,activityVisible,farmLesson} from './island-state.js?v=80a5ad2ab6f0';
+  farmCell,visibleFarmCells,farmTile,farmGround,farmStep,tutorialFarmId} from './island-map.js?v=b59d47c9eca9';
+import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=b59d47c9eca9';
+import {breeze,brushBend} from './island-breeze.js?v=b59d47c9eca9';
+import {islandWeather} from './island-weather.js?v=b59d47c9eca9';
+import {slopeLight} from './island-biomes.js?v=b59d47c9eca9';
+import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=b59d47c9eca9';
+import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=b59d47c9eca9';
+import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=b59d47c9eca9';
+import {cabinView,cabinCamera,cabinStart,cabinPillow,wakeDuration,cabinFarmerScale,closeFixture,inCabin} from './island-cabin.js?v=b59d47c9eca9';
+import {IslandWater} from './island-water.js?v=b59d47c9eca9';
+import {goods,phase,HOUR,activityVisible,farmLesson} from './island-state.js?v=b59d47c9eca9';
 
 const sceneArt=`island-room-morning island-cabin-slippers island-farmer-sleeping island-farmer-bedside island-cabin-wake
   island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
@@ -47,8 +47,7 @@ export class IslandRenderer extends Renderer {
   drawIsland(app,time) {
     const {ctx:c}=this, {s,view,focus,cast}=app;
     const t=s.settings.reduced?0:time;
-    const aspect=app.aspect??16/9;
-    const camera=inCabin(s)?cabinCamera(aspect):view;
+    const camera=inCabin(s)?cabinCamera(view):view;
     const {width:w,height:h}=camera;
     c.setTransform(this.canvas.width/w,0,0,this.canvas.height/h,0,0);
     c.clearRect(0,0,w,h);

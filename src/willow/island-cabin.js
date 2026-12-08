@@ -1,14 +1,18 @@
+import {farmerScale} from './island-farmer.js?v=b59d47c9eca9';
+
 export const cabinView={x:0,y:0,width:1000,height:562.5};
 export const cabinStart={x:303,y:272,facing:'south'};
 export const cabinDoor={x:495,y:454,facing:'north'};
 export const cabinPillow={x:201,y:116};
 export const wakeDuration=1080;
-export const cabinFarmerScale=.98;
+// Cabin coordinates follow the room artwork and saved positions.
+const cabinWorldScale=.53;
+export const cabinFarmerScale=farmerScale/cabinWorldScale;
 export const inCabin=s=>s.wake||s.indoors===true;
 
-export function cabinCamera(aspect) {
-  const width=Math.max(cabinView.width,cabinView.height*aspect)/.84;
-  const height=width/aspect;
+export function cabinCamera(islandView) {
+  const width=islandView.width/cabinWorldScale;
+  const height=islandView.height/cabinWorldScale;
   return {width,height,x:(cabinView.width-width)/2,y:(cabinView.height-height)/2};
 }
 
