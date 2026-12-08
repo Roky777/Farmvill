@@ -1,11 +1,12 @@
-import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=1b878f1f9ed7';
-import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=1b878f1f9ed7';
-import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=1b878f1f9ed7';
-import {aimCast,closeToSchool} from './island-angling.js?v=1b878f1f9ed7';
-import {requestStatus,requests} from './island-requests.js?v=1b878f1f9ed7';
-import {TILE} from './content.js?v=1b878f1f9ed7';
-import {rainSoaks,rainStarts} from './island-weather.js?v=1b878f1f9ed7';
-import {markers,markerById, available,canInteract, start, walkable, openRegion, MAP_REVISION,fieldSites,farmCell,farmGround} from './island-map.js?v=1b878f1f9ed7';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=2ac0a9ca5a31';
+import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=2ac0a9ca5a31';
+import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=2ac0a9ca5a31';
+import {aimCast,closeToSchool} from './island-angling.js?v=2ac0a9ca5a31';
+import {requestStatus,requests} from './island-requests.js?v=2ac0a9ca5a31';
+import {TILE} from './content.js?v=2ac0a9ca5a31';
+import {rainSoaks,rainStarts} from './island-weather.js?v=2ac0a9ca5a31';
+import {islandMissions} from './island-missions.js?v=2ac0a9ca5a31';
+import {markers,markerById, available,canInteract, start, walkable, openRegion, MAP_REVISION,fieldSites,farmCell,farmGround} from './island-map.js?v=2ac0a9ca5a31';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -60,7 +61,7 @@ export const toolKit=[...tools,'hoe'];
 export function newIsland() {
   return {version:1,mapRevision:MAP_REVISION,wake:true,indoors:false,room:{...cabinStart},chest:{},napDay:0,windowOpen:true,tractor:{...tractorHome},player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
     bag:{},seedsGiven:false,beds:{},fields:{},farm:{},wetSoil:{},groundCleared:{},grown:{},flags:{},catches:{},buckets:{},berries:{},deepCatches:{},decor:{},basket:null,boat:false,request:0,fieldCatches:{},records:{},gear:{},bait:null,afloat:false,expedition:0,boatName:'Sea Daisy',treeCuts:{},logDrops:{},taught:{},shells:{},
-    sold:false,watered:false,harvested:false,breadDay:0,seed:'wheat',tools:[...tools],
+    sold:false,watered:false,harvested:false,harvestedCrops:{},missionClaims:{},breadDay:0,seed:'wheat',tools:[...tools],
     settings:{music:.26,effects:.48,reduced:false,assist:false,soundscape:'island',sellDrift:false}};
 }
 const nonnegative=n=>Number.isFinite(n)&&n>=0;
@@ -106,6 +107,10 @@ export function readIsland(storage) {
     if (s.fields===undefined && s.flags['first-brush']) s.fields={'extra-bed':true,'far-field':true};
     if (!record(s.fields,(id,v)=>Object.hasOwn(fieldSites,id)&&v===true)) s.fields={};
     if (!record(s.farm,(id,v)=>!!farmCell(id)&&['cleared','tilled'].includes(v))) s.farm={};
+    if (!record(s.harvestedCrops,(id,v)=>Object.hasOwn(crops,id)&&v===true)) {
+      s.harvestedCrops=Object.fromEntries(Object.keys(crops).filter(id=>s.bag[id]||s.chest?.[id]).map(id=>[id,true]));
+    }
+    if (!record(s.missionClaims,(id,v)=>islandMissions.some(m=>m.id===id)&&v===true)) s.missionClaims={};
     for (const id of Object.keys(s.beds)) if (farmCell(id)) s.farm[id]='tilled';
     for (const id of Object.keys(s.beds)) if (fieldSites[id]) s.fields[id]=true;
     if (s.fields['extra-bed']) s.flags['first-brush']=true;
@@ -206,6 +211,13 @@ function spendEnergy(s,energy) {
   return true;
 }
 const tired=()=>no('Low energy. Eat a berry or some bread.');
+export function claimIslandMission(s,id) {
+  const mission=islandMissions.find(m=>m.id===id);
+  if (!mission||s.wake||s.missionClaims[id]||mission.progress(s)<mission.goal) return no('Finish the mission to claim its reward.');
+  s.missionClaims[id]=true;
+  s.coins+=mission.coins;
+  return ok('Mission reward · +'+mission.coins+' coins','coin');
+}
 export function sleep(s,fainted=false) {
   if (s.tractor?.riding) s.tractor={...tractorHome};
   s.age+=24*HOUR-s.time;
@@ -478,6 +490,7 @@ export function interact(s,id,crop,expected) {
     delete s.beds[id];
     if (rainSoaks(s.day,s.time)) s.wetSoil[id]=true;
     s.harvested=true;
+    s.harvestedCrops[bed.crop]=true;
     return {...ok('+2 '+crops[bed.crop].name.toLowerCase(),'harvest'),crop:bed.crop};
   }
   if (m.type==='clear') {

@@ -5,6 +5,8 @@ import {artFile} from '../src/willow/art.js';
 import {Sound} from '../src/willow/audio.js';
 import {overviewPosition} from '../src/willow/island-overview.js';
 import {breeze} from '../src/willow/island-breeze.js';
+import {islandMissions} from '../src/willow/island-missions.js';
+import {claimIslandMission} from '../src/willow/island-state.js';
 import {rainStarts} from '../src/willow/island-weather.js';
 import {islandArt} from '../src/willow/island-render.js';
 import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration,farmerPoint,toolTip,toolContact} from '../src/willow/island-farmer.js';
@@ -26,6 +28,30 @@ import {workFarm,hoeAction,clearFarmGround,plotAction,collectLogs,sleep} from '.
 
 const island=()=>({...newIsland(),wake:false});
 const at=(s,id)=>Object.assign(s.player,{x:markerById[id].x,y:markerById[id].y});
+
+test('optional island missions pay once and keep their rewards across saves',()=>{
+  const s=island();
+  assert.equal(claimIslandMission(s,'picnic').ok,false);
+  for (const id of ['wheat-bed','carrot-bed']) {
+    const crop=markerById[id].crop;
+    at(s,id);
+    s.beds[id]={crop,start:0,ready:1};
+    s.age=2;
+    assert.ok(interact(s,id).ok);
+  }
+  for(const id of ['shell-dune','shell-cove']) {
+    at(s,id);assert.ok(interact(s,id).ok);
+  }
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(islandMissions.find(m=>m.id==='picnic').progress(loaded),2);
+  assert.ok(claimIslandMission(loaded,'picnic').ok);
+  assert.ok(claimIslandMission(loaded,'shells').ok);
+  assert.equal(loaded.coins,22);
+  const saved=readIsland({getItem:()=>JSON.stringify(loaded)});
+  assert.equal(claimIslandMission(saved,'picnic').ok,false);
+  assert.equal(claimIslandMission(saved,'unknown').ok,false);
+  assert.equal(saved.coins,22);
+});
 
 test('nearby meadow grasses follow the same travelling gust with small individual variations',()=>{
   const grass={x:3488,y:8992,phase:0}, neighbor={x:grass.x+16,y:grass.y+9,phase:Math.PI};

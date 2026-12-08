@@ -1,4 +1,4 @@
-import {TILE, HOME, center, plots, villagers, decor} from './content.js?v=1b878f1f9ed7';
+import {TILE, HOME, center, plots, villagers, decor} from './content.js?v=2ac0a9ca5a31';
 
 const node = (id,type,tile,name,options={}) => ({id,type,tile,name,chapter:1,...options});
 const prop = (art,rect,scale) => ({art,rect,scale});

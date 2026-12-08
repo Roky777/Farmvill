@@ -1,20 +1,21 @@
-import {Art,artURL} from './art.js?v=1b878f1f9ed7';
-import {Sound} from './audio.js?v=1b878f1f9ed7';
-import {clamp,joystick,worldPoint} from './engine.js?v=1b878f1f9ed7';
-import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=1b878f1f9ed7';
-import {IslandRenderer,islandArt} from './island-render.js?v=1b878f1f9ed7';
+import {Art,artURL} from './art.js?v=2ac0a9ca5a31';
+import {Sound} from './audio.js?v=2ac0a9ca5a31';
+import {clamp,joystick,worldPoint} from './engine.js?v=2ac0a9ca5a31';
+import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=2ac0a9ca5a31';
+import {IslandRenderer,islandArt} from './island-render.js?v=2ac0a9ca5a31';
 import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,fishingWaterBody,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED,fieldSites,treeKey,
-  farmCell,farmCells,farmTile,farmGround} from './island-map.js?v=1b878f1f9ed7';
-import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=1b878f1f9ed7';
-import {requestStatus,requests} from './island-requests.js?v=1b878f1f9ed7';
-import {cabinCamera,cabinWalkable,closeFixture,tappedFixture,inCabin} from './island-cabin.js?v=1b878f1f9ed7';
-import {islandWeather} from './island-weather.js?v=1b878f1f9ed7';
-import {drawOverview} from './island-overview.js?v=1b878f1f9ed7';
-import {tractorWalkable,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=1b878f1f9ed7';
-import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=1b878f1f9ed7';
-import {walkTo} from './island-walk.js?v=1b878f1f9ed7';
-import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,bedSeed,fieldWork,newIsland,readIsland,castFromShore,reel,interact,completeRequest,returnToBed,toolKit,hoeAction,workFarm,clearFarmGround,plotAction,collectLogs,
-  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=1b878f1f9ed7';
+  farmCell,farmCells,farmTile,farmGround} from './island-map.js?v=2ac0a9ca5a31';
+import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=2ac0a9ca5a31';
+import {requestStatus,requests} from './island-requests.js?v=2ac0a9ca5a31';
+import {cabinCamera,cabinWalkable,closeFixture,tappedFixture,inCabin} from './island-cabin.js?v=2ac0a9ca5a31';
+import {islandWeather} from './island-weather.js?v=2ac0a9ca5a31';
+import {drawOverview} from './island-overview.js?v=2ac0a9ca5a31';
+import {islandMissions} from './island-missions.js?v=2ac0a9ca5a31';
+import {tractorWalkable,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=2ac0a9ca5a31';
+import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=2ac0a9ca5a31';
+import {walkTo} from './island-walk.js?v=2ac0a9ca5a31';
+import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,bedSeed,fieldWork,newIsland,readIsland,castFromShore,reel,interact,completeRequest,returnToBed,toolKit,hoeAction,workFarm,clearFarmGround,plotAction,collectLogs,claimIslandMission,
+  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=2ac0a9ca5a31';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -133,6 +134,21 @@ export class IslandGame {
     requestAnimationFrame(time=>this.animate(time));
   }
   bind() {
+    this.frame.addEventListener('click',event=>{
+      if (this.triedFullscreen||this.upright||!event.isTrusted||event.detail===0) return;
+      this.triedFullscreen=true;
+      const root=document.documentElement;
+      if (document.fullscreenElement||document.webkitFullscreenElement) return;
+      try {
+        const request=root.requestFullscreen??root.webkitRequestFullscreen;
+        Promise.resolve(request?.call(root)).catch(()=>{});
+      } catch {
+        // The embedded browser can leave the game at its normal edge-to-edge viewport.
+      }
+    },true);
+    this.frame.addEventListener('contextmenu',event=>{
+      if (!event.target.closest('input,textarea,select')) event.preventDefault();
+    });
     this.action.onclick=event=>{
       if ((!this.lineGesture&&(!this.cast?.fight||this.drift))||event.detail===0) this.act();
       this.lineGesture=false;
@@ -1131,7 +1147,7 @@ export class IslandGame {
   show(menu,target) {
     if (this.upright) return;
     this.resetInput();
-    if (!['bag','settings','journal','map'].includes(menu)) {
+    if (!['bag','settings','journal','map','missions'].includes(menu)) {
       this.cast=null;this.casting=null;this.drift=null;
     }
     if (menu==='shop' && this.menu?.menu!=='shop') this.shopTab=null;
@@ -1142,10 +1158,11 @@ export class IslandGame {
   renderMenu() {
     const {menu,target}=this.menu;
     this.dialog.classList.toggle('island-map-sheet',menu==='map');
-    const title={map:'Willowbank Island',bag:'Bag',shop:'Mira’s shop',clear:target?.name,flatten:'Flatten this bed?',catch:'Fishing bucket',chest:'Cabin chest',tackle:'Fishing tackle',journal:'Fish album',workshop:'Nori’s dock',sailing:'Boat trips',settings:'Settings',playtest:'Island playtest'}[menu];
+    const title={map:'Willowbank Island',missions:'Island missions',bag:'Bag',shop:'Mira’s shop',clear:target?.name,flatten:'Flatten this bed?',catch:'Fishing bucket',chest:'Cabin chest',tackle:'Fishing tackle',journal:'Fish album',workshop:'Nori’s dock',sailing:'Boat trips',settings:'Settings',playtest:'Island playtest'}[menu];
     byId('sheet-title').textContent=title;
     this.body.replaceChildren();
     if (menu==='map') this.map();
+    if (menu==='missions') this.missions();
     if (menu==='bag') this.bag();
     if (menu==='chest') this.chest();
     if (menu==='tackle') this.tackle();
@@ -1185,6 +1202,24 @@ export class IslandGame {
     if (menu==='settings') this.settings();
     if (menu==='playtest') this.playtest();
     this.body.append(this.dialogMessage=el('div',{role:'status'}));
+  }
+  missions() {
+    const list=el('div',{class:'island-missions'});
+    for (const mission of islandMissions) {
+      const claimed=this.s.missionClaims[mission.id];
+      const progress=claimed?mission.goal:Math.min(mission.goal,mission.progress(this.s));
+      const card=el('article',{class:'island-mission'});
+      const description=el('div');
+      description.append(el('h3',{},mission.name),el('p',{},mission.task));
+      const status=el('div',{class:'island-mission-status'},claimed?'Complete':progress+' / '+mission.goal+' · '+mission.coins+' coins');
+      if (!claimed&&progress>=mission.goal) status.append(button('Claim '+mission.coins+' coins',()=>{
+        this.accept(claimIslandMission(this.s,mission.id));
+        this.renderMenu();
+      },'primary'));
+      card.append(icon(mission.art),description,status);
+      list.append(card);
+    }
+    this.body.append(list,button('Back to bag',()=>this.show('bag')));
   }
   map() {
     const panel=el('div',{class:'island-overview'});
@@ -1257,7 +1292,9 @@ export class IslandGame {
     });
     equip.prepend(icon(spare));
     equip.classList.add('island-spare-tool');
-    this.body.append(equip);
+    const shortcuts=el('div',{class:'actions'});
+    shortcuts.append(equip,button('Island missions',()=>this.show('missions')));
+    this.body.append(shortcuts);
     if (this.s.sold) this.body.append(button('Fish album',()=>this.show('journal')));
   }
   fixtureLabel(fixture) {

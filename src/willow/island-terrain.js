@@ -1,9 +1,9 @@
-import {TILE} from './content.js?v=1b878f1f9ed7';
-import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=1b878f1f9ed7';
-import {waterBody} from './island-water.js?v=1b878f1f9ed7';
-import {noise} from './scenery.js?v=1b878f1f9ed7';
+import {TILE} from './content.js?v=2ac0a9ca5a31';
+import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=2ac0a9ca5a31';
+import {waterBody} from './island-water.js?v=2ac0a9ca5a31';
+import {noise} from './scenery.js?v=2ac0a9ca5a31';
 import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, nearTrail,buildings, markers, signs, yards, clearings,fieldSites,treeKey,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=1b878f1f9ed7';
+  contains, isSand, isWater, regionAt} from './island-map.js?v=2ac0a9ca5a31';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
@@ -236,6 +236,30 @@ export class IslandTerrain {
     light.putImageData(image,0,0);
     c.drawImage(canvas,x,y,CHUNK,CHUNK);
   }
+  paintTurf(c,x,y) {
+    const strokes=Array.from({length:4},()=>new Path2D());
+    const spacing=9;
+    for (let row=Math.floor((y-12)/spacing);row<Math.ceil((y+CHUNK+12)/spacing);row++) {
+      for (let col=Math.floor((x-12)/spacing);col<Math.ceil((x+CHUNK+12)/spacing);col++) {
+        const a=noise(col,row),b=noise(row+91,col-42);
+        if (a<.17) continue;
+        const px=(col+a)*spacing,py=(row+b)*spacing;
+        const sun=slopeLight(px,py);
+        const length=2.8+noise(col+18,row+7)*6.8, lean=1.4+sun*2+b*1.5;
+        const path=strokes[(sun>.55?2:0)+(a>.56?1:0)];
+        path.moveTo(px,py);
+        path.quadraticCurveTo(px+lean*.3,py-length*.57,px+lean,py-length);
+        if (a>.74) {
+          path.moveTo(px+.4,py+.2);
+          path.quadraticCurveTo(px-.8,py-length*.36,px-1.7,py-length*.67);
+        }
+      }
+    }
+    c.lineCap='round';
+    for (const [i,color] of ['#173e2f50','#77ac694f','#455c1d51','#ebed7e70'].entries()) {
+      c.strokeStyle=color;c.lineWidth=i%2?.87:1.18;c.stroke(strokes[i]);
+    }
+  }
   prepare(view) {
     const {x,y,width,height}=view, tiles=[];
     const firstX=Math.floor((x-FOLIAGE_MARGIN)/CHUNK), lastX=Math.floor((x+width+FOLIAGE_MARGIN)/CHUNK);
@@ -315,6 +339,7 @@ export class IslandTerrain {
       }
     }
     this.paintMeadowLight(c,x,y);
+    this.paintTurf(c,x,y);
     for (let sy=row-1;sy<=row+1;sy++) for (let sx=col-1;sx<=col+1;sx++) {
       const trees=sx===col&&sy===row?entries.plants:canopyAt(sx,sy);
       for (const plant of trees) {
