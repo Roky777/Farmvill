@@ -1,20 +1,20 @@
-import {Art,artURL} from './art.js?v=c6d1ee7a6804';
-import {Sound} from './audio.js?v=c6d1ee7a6804';
-import {clamp,joystick,worldPoint} from './engine.js?v=c6d1ee7a6804';
-import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=c6d1ee7a6804';
-import {IslandRenderer,islandArt} from './island-render.js?v=c6d1ee7a6804';
+import {Art,artURL} from './art.js?v=027cc1f78632';
+import {Sound} from './audio.js?v=027cc1f78632';
+import {clamp,joystick,worldPoint} from './engine.js?v=027cc1f78632';
+import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=027cc1f78632';
+import {IslandRenderer,islandArt} from './island-render.js?v=027cc1f78632';
 import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,fishingWaterBody,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED,fieldSites,treeKey,
-  farmCell,farmCells,farmTile,farmGround} from './island-map.js?v=c6d1ee7a6804';
-import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=c6d1ee7a6804';
-import {requestStatus,requests} from './island-requests.js?v=c6d1ee7a6804';
-import {cabinView,cabinWalkable,closeFixture,tappedFixture,inCabin} from './island-cabin.js?v=c6d1ee7a6804';
-import {islandWeather} from './island-weather.js?v=c6d1ee7a6804';
-import {drawOverview} from './island-overview.js?v=c6d1ee7a6804';
-import {tractorWalkable,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=c6d1ee7a6804';
-import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=c6d1ee7a6804';
-import {walkTo} from './island-walk.js?v=c6d1ee7a6804';
+  farmCell,farmCells,farmTile,farmGround} from './island-map.js?v=027cc1f78632';
+import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=027cc1f78632';
+import {requestStatus,requests} from './island-requests.js?v=027cc1f78632';
+import {cabinView,cabinWalkable,closeFixture,tappedFixture,inCabin} from './island-cabin.js?v=027cc1f78632';
+import {islandWeather} from './island-weather.js?v=027cc1f78632';
+import {drawOverview} from './island-overview.js?v=027cc1f78632';
+import {tractorWalkable,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=027cc1f78632';
+import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=027cc1f78632';
+import {walkTo} from './island-walk.js?v=027cc1f78632';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,bedSeed,fieldWork,newIsland,readIsland,castFromShore,reel,interact,completeRequest,returnToBed,toolKit,hoeAction,workFarm,clearFarmGround,plotAction,collectLogs,
-  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=c6d1ee7a6804';
+  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=027cc1f78632';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -65,6 +65,9 @@ export class IslandGame {
   }
   async boot() {
     this.frame.classList.add('island-game');
+    this.orientation=matchMedia('(orientation: portrait)');
+    this.rotate.addEventListener('cancel',event=>event.preventDefault());
+    this.syncOrientation();
     byId('balance').after(this.status=el('div',{class:'island-status'}));
     byId('objective').replaceWith(this.hint=el('p',{class:'island-hint',role:'status'}));
     byId('bag').querySelector('img').src=artURL('island-cel-bag');
@@ -152,6 +155,8 @@ export class IslandGame {
       this.refresh();
     });
     window.addEventListener('resize',()=>this.resize());
+    this.orientation.addEventListener?.('change',()=>this.resize());
+    window.visualViewport?.addEventListener('resize',()=>this.resize());
     window.addEventListener('blur',()=>this.resetInput());
     document.addEventListener('visibilitychange',()=>{
       this.lastFrame=0;
@@ -221,16 +226,27 @@ export class IslandGame {
     return regionAt(x,y)===0?'farm':'island';
   }
   resize() {
-    this.resetInput();
-    this.upright=innerHeight>innerWidth;
-    if (this.upright && !this.rotate.open) this.rotate.showModal();
-    if (!this.upright && this.rotate.open) this.rotate.close();
-    this.sound.setMuted(this.upright||document.hidden,this.s.settings,this.area());
-    const compact=this.frame.clientWidth<700;
-    this.wideView=compact?1056:1152;
-    this.baseView=compact?940:1024;
+    this.syncOrientation();
+    const width=this.frame.clientWidth,height=this.frame.clientHeight;
+    if (this.upright||!width||!height) return;
+    const aspect=width/height;
+    this.aspect=aspect;
+    const compact=height<405;
+    this.wideView=(compact?594:648)*aspect;
+    this.baseView=(compact?529:576)*aspect;
     this.updateView(true);
-    this.renderer.resize({width:this.wideView,height:this.wideView*9/16});
+    this.renderer.resize({width:Math.min(width,1440),height:Math.min(width,1440)/aspect});
+  }
+  syncOrientation() {
+    const upright=this.orientation.matches;
+    if (this.upright===upright) return;
+    this.upright=upright;
+    this.lastFrame=0;
+    this.resetInput();
+    this.frame.inert=upright;
+    if (upright && !this.rotate.open) this.rotate.showModal();
+    if (!upright && this.rotate.open) this.rotate.close();
+    this.sound.setMuted(upright||document.hidden,this.s.settings,this.area());
   }
   resetInput() {
     this.cancelFarmAction();
@@ -399,7 +415,7 @@ export class IslandGame {
     const castWidth=clamp((Math.hypot(dxToFloat,dyToFloat)-155)/135,0,1);
     const base=this.baseView??1024, wide=this.wideView??1152;
     v.width+=(base+(wide-base)*castWidth-v.width)*blend;
-    v.height=v.width*9/16;
+    v.height=v.width/(this.aspect??16/9);
     const x=clamp(player.x-v.width*.50+this.lookAhead.x+dxToFloat*.25,0,ISLAND_WIDTH*32-v.width);
     const floatShift=dyToFloat-clamp(dyToFloat,-v.height*.35,v.height*.23);
     const y=clamp(player.y-v.height*.52+this.lookAhead.y+floatShift,0,ISLAND_HEIGHT*32-v.height);
