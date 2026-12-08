@@ -2,9 +2,10 @@
 export const meadows=[
   {x:87,y:257,rx:7,ry:5}, {x:105,y:260,rx:8,ry:5}, {x:110,y:242,rx:8,ry:7},
   {x:99,y:234,rx:7,ry:8}, {x:133,y:252,rx:9,ry:5}, {x:151,y:260,rx:8,ry:5},
-  {x:108,y:282,rx:16,ry:12}, {x:164,y:218,rx:18,ry:11},
-  {x:198,y:196,rx:12,ry:10}, {x:76,y:152,rx:12,ry:8},
-  {x:204,y:109,rx:13,ry:8}, {x:382,y:145,rx:14,ry:10},
+  {x:109,y:281,rx:19,ry:13,tall:true}, {x:164,y:218,rx:20,ry:12,tall:true},
+  {x:198,y:196,rx:13,ry:10}, {x:76,y:152,rx:12,ry:8},
+  {x:204,y:109,rx:15,ry:9,tall:true}, {x:382,y:145,rx:14,ry:10},
+  {x:409,y:149,rx:15,ry:10,tall:true}, {x:443,y:269,rx:17,ry:11,tall:true},
 ];
 
 export const junglePockets=[

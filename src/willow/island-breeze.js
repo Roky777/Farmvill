@@ -3,6 +3,11 @@ const turn=2*Math.PI;
 export function breeze(time,{x,y,phase},kind) {
   if (!time) return 0;
   const slow=Math.sin(time/1420-x/215+y/470);
+  if (kind==='meadow'||kind==='tall-grass') {
+    const front=time/980-x/156-y/288;
+    const sweep=Math.sin(front)*.70+Math.sin(front*.47+.8)*.23;
+    return .23+sweep+Math.sin(front*1.6+phase)*.075;
+  }
   if (kind==='tree') {
     return slow*.68+Math.sin(time/490-x/157+phase)*.19+Math.sin(time/3200+phase)*.13;
   }

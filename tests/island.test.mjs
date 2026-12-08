@@ -4,6 +4,7 @@ import {statSync} from 'node:fs';
 import {artFile} from '../src/willow/art.js';
 import {Sound} from '../src/willow/audio.js';
 import {overviewPosition} from '../src/willow/island-overview.js';
+import {breeze} from '../src/willow/island-breeze.js';
 import {rainStarts} from '../src/willow/island-weather.js';
 import {islandArt} from '../src/willow/island-render.js';
 import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration,farmerPoint,toolTip,toolContact} from '../src/willow/island-farmer.js';
@@ -25,6 +26,18 @@ import {workFarm,hoeAction,clearFarmGround,plotAction,collectLogs,sleep} from '.
 
 const island=()=>({...newIsland(),wake:false});
 const at=(s,id)=>Object.assign(s.player,{x:markerById[id].x,y:markerById[id].y});
+
+test('nearby meadow grasses follow the same travelling gust with small individual variations',()=>{
+  const grass={x:3488,y:8992,phase:0}, neighbor={x:grass.x+16,y:grass.y+9,phase:Math.PI};
+  const bends=[];
+  for (let time=120;time<=8000;time+=120) {
+    const bend=breeze(time,grass,'tall-grass');
+    bends.push(bend);
+    assert.ok(Math.abs(bend-breeze(time,neighbor,'meadow'))<.3);
+  }
+  assert.ok(Math.max(...bends)-Math.min(...bends)>1.15);
+  assert.equal(breeze(0,grass,'tall-grass'),0);
+});
 
 test('the island overview maps actual positions outdoors, inside the cabin, and offshore',()=>{
   const s=island();

@@ -1,18 +1,18 @@
-import {Renderer} from './render.js?v=69b2d61b601f';
-import {noise} from './scenery.js?v=69b2d61b601f';
-import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=69b2d61b601f';
-import {TILE} from './content.js?v=69b2d61b601f';
+import {Renderer} from './render.js?v=280f8a5f1a5c';
+import {noise} from './scenery.js?v=280f8a5f1a5c';
+import {farmerFrame,castRelease,farmerScale,farmerPoint,toolTip,toolContact} from './island-farmer.js?v=280f8a5f1a5c';
+import {TILE} from './content.js?v=280f8a5f1a5c';
 import {buildings, markers, markerById, signs, jetty, isWater, regionAt, available, openRegion,fishingWaterBody,fieldSites,treeKey,
-  farmCell,farmCells,farmTile,farmGround,farmStep} from './island-map.js?v=69b2d61b601f';
-import {IslandTerrain, paint, oval,steppingStones} from './island-terrain.js?v=69b2d61b601f';
-import {breeze,brushBend} from './island-breeze.js?v=69b2d61b601f';
-import {islandWeather} from './island-weather.js?v=69b2d61b601f';
-import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=69b2d61b601f';
-import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=69b2d61b601f';
-import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=69b2d61b601f';
-import {cabinView,cabinCamera,closeFixture,inCabin} from './island-cabin.js?v=69b2d61b601f';
-import {IslandWater} from './island-water.js?v=69b2d61b601f';
-import {goods,phase,HOUR,activityVisible} from './island-state.js?v=69b2d61b601f';
+  farmCell,farmCells,farmTile,farmGround,farmStep} from './island-map.js?v=280f8a5f1a5c';
+import {IslandTerrain, paint, oval,steppingStones,meadowArt} from './island-terrain.js?v=280f8a5f1a5c';
+import {breeze,brushBend} from './island-breeze.js?v=280f8a5f1a5c';
+import {islandWeather} from './island-weather.js?v=280f8a5f1a5c';
+import {fishOffset,wetReelPoint,movingSchool} from './island-angling.js?v=280f8a5f1a5c';
+import {baitRecipes,expeditionArt,offshore} from './island-expedition.js?v=280f8a5f1a5c';
+import {tractorArt,tractorPose,wheelTurn} from './island-tractor.js?v=280f8a5f1a5c';
+import {cabinView,cabinCamera,closeFixture,inCabin} from './island-cabin.js?v=280f8a5f1a5c';
+import {IslandWater} from './island-water.js?v=280f8a5f1a5c';
+import {goods,phase,HOUR,activityVisible} from './island-state.js?v=280f8a5f1a5c';
 
 const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-walk island-farmer-vertical-idle
   island-farmer-field island-farmer-garden-tools island-farmer-fishing island-farmer-shears island-farmer-wheat
@@ -25,7 +25,7 @@ const sceneArt=`island-room-cutaway island-farmer-walk island-farmer-vertical-wa
   island-cel-can island-cel-rod island-cel-bag island-cel-sprout island-tilled-bed-dry island-tilled-bed-wet
   island-ui-gold island-ui-sage island-ui-lilac island-ui-coins island-ui-tile
   island-tool-axe island-tool-hoe island-cel-shears island-tree-stump island-wood-stack island-wind-leaf island-wind-grass island-mint-grass island-dune-grass island-shore-shells island-fish-sign`;
-export const islandArt=[...new Set([...sceneArt.split(/\s+/),...tractorArt,...tractorArt.map(id=>id.replace('tractor-','tractor-rider-')),...expeditionArt,...steppingStones,...Object.values(goods).map(item=>item.art)])];
+export const islandArt=[...new Set([...sceneArt.split(/\s+/),...tractorArt,...tractorArt.map(id=>id.replace('tractor-','tractor-rider-')),...expeditionArt,...steppingStones,...meadowArt,...Object.values(goods).map(item=>item.art)])];
 const carryArt={
   seed:[31,.416,.49],can:[43,.46,.17,true],rod:[54,.18,.84],axe:[65,.20,.78,false,'island-tool-axe'],
   hoe:[65,.26,.70,false,'island-tool-hoe'],
@@ -97,7 +97,7 @@ export class IslandRenderer extends Renderer {
       const isTree=p.kind==='tree', key=isTree?treeKey(p):null;
       if ((isTree||p.kind==='rock')&&s.groundCleared[treeKey(p)]) continue;
       const farm=farmTile(p.x,p.y);
-      if (farm&&(p.kind==='meadow'||p.kind==='grass'&&p.w>31)&&farmGround(farm,s.flags)) continue;
+      if (farm&&(['meadow','tall-grass'].includes(p.kind)||p.kind==='grass'&&p.w>31)&&farmGround(farm,s.flags)) continue;
       if (farm&&s.farm[farm.id]&&(!isTree&&p.kind!=='rock'||isTree&&s.treeCuts[key]===3&&s.farm[farm.id]==='tilled')) continue;
       const chopped=isTree&&s.treeCuts[key]===3;
       const chopping=app.effect?.effect==='chop'&&app.effect.target?.key===key&&s.age<app.effect.until;
@@ -108,13 +108,13 @@ export class IslandRenderer extends Renderer {
       }
       if (isTree) oval(c,p.x+6,p.y+2,p.w*.34,p.w*.09,'#35563838');
       queue.push({y:p.y,draw:()=>{
-        const canopy=p.kind==='tree'||p.kind==='understory';
+        const canopy=p.kind==='tree'||p.kind==='understory'||p.kind==='tall-grass';
         const overhead=canopy&&Math.abs(s.player.x-p.x)<p.w*.53&&s.player.y<p.y&&s.player.y>p.y-p.w*1.2;
         if (p.kind==='crab') {
           const step=t?Math.sin(t/980+p.phase)*11:0;
           this.sprite(goods.shorecrab.art,p.x+step,p.y,p.w,p.w,1,step<0);
         } else {
-          const touch=['grass','meadow'].includes(p.kind)?brushBend(s.player,p,app.moving):0;
+          const touch=['grass','meadow','tall-grass'].includes(p.kind)?brushBend(s.player,p,app.moving):0;
           if (chopped && progress>.56) {
             const fall=Math.min(1,(progress-.56)/.44);
             this.sprite('island-tree-stump',p.x,p.y+3,Math.min(54,p.w*.44));
@@ -793,10 +793,10 @@ export class IslandRenderer extends Renderer {
     const bend=breeze(time,plant,kind)*gust+touch;
     const sign=flip?-1:1;
     c.save();c.translate(x,y);c.scale(sign,1);c.globalAlpha=alpha;
-    if (kind==='tree'||kind==='meadow') {
+    if (kind==='tree'||kind==='meadow'||kind==='tall-grass') {
       // Leave the trunk or grass roots planted and bend the upper parts continuously.
       const root=Math.floor(img.height*(kind==='tree'?.64:.92));
-      const amount=kind==='tree'?.105:.35;
+      const amount=kind==='tree'?.105:kind==='tall-grass'?.42:.31;
       const shift=row=>sign*bend*w*amount*Math.max(0,1-row/root)**1.75;
       const rows=[0,Math.floor(root*.36),Math.floor(root*.69),root,img.height];
       for (let i=0;i<rows.length-1;i++) {

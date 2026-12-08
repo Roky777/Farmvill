@@ -1,15 +1,16 @@
-import {TILE} from './content.js?v=69b2d61b601f';
-import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=69b2d61b601f';
-import {waterBody} from './island-water.js?v=69b2d61b601f';
-import {noise} from './scenery.js?v=69b2d61b601f';
+import {TILE} from './content.js?v=280f8a5f1a5c';
+import {insidePatch,jungleAt,meadows} from './island-biomes.js?v=280f8a5f1a5c';
+import {waterBody} from './island-water.js?v=280f8a5f1a5c';
+import {noise} from './scenery.js?v=280f8a5f1a5c';
 import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, nearTrail,buildings, markers, signs, yards, clearings,fieldSites,treeKey,
-  contains, isSand, isWater, regionAt} from './island-map.js?v=69b2d61b601f';
+  contains, isSand, isWater, regionAt} from './island-map.js?v=280f8a5f1a5c';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
 const CACHE_LIMIT = 32;
 const STONE_REACH = 34;
 export const steppingStones=Array.from({length:6},(_,i)=>'island-flagstone-'+(i+1));
+export const meadowArt=['sungrass-short','sungrass-lime','sungrass-seed','sungrass-shade'].map(id=>'island-'+id);
 const falloff=(x,y,p,r)=>((x-p.x)/r)**2+((y-p.y)/(r*.69))**2;
 const scale = point => point.map(n=>n*TILE);
 const appearance = {
@@ -137,15 +138,19 @@ function meadowAt(cx,cy) {
   const blades=[];
   for (const [index,patch] of meadows.entries()) {
     if (!insidePatch((cx+.5)*CHUNK/TILE,(cy+.5)*CHUNK/TILE,patch,16)) continue;
-    for (let i=0;i<Math.ceil(patch.rx*patch.ry*.98);i++) {
+    for (let i=0;i<Math.ceil(patch.rx*patch.ry*1.33);i++) {
       const a=noise(i,index+705)*Math.PI*2,r=Math.sqrt(noise(index+617,i));
       const tx=patch.x+Math.cos(a)*r*patch.rx, ty=patch.y+Math.sin(a)*r*patch.ry;
       const x=tx*TILE,y=ty*TILE;
       if (Math.floor(x/CHUNK)!==cx||Math.floor(y/CHUNK)!==cy||waterBody(x,y)!==null||isSand(tx,ty)||
           nearTrail(tx,ty,1.72)||localFeatures.some(([px,py])=>Math.hypot(px-tx,py-ty)<2.1)||
           buildings.some(({rect:[a,b,d,e]})=>tx>a-1.65&&tx<d+1.65&&ty>b-1.1&&ty<e+1.25)) continue;
-      const phase=noise(i,index+321), id=phase<.32?'island-wind-grass':phase<.55?'island-mint-grass':phase<.76?'island-cel-seedheads':'island-cel-grass';
-      blades.push({x,y,id,kind:'meadow',region:regionAt(x,y),w:45+noise(i,index+39)*46,phase:phase*6.28,flip:phase<.37});
+      const phase=noise(i,index+321), size=noise(i,index+39);
+      const grove=.5+.5*Math.sin(tx*.61+ty*.43+index);
+      const tall=patch.tall&&r<.92&&phase<grove*.67;
+      const id=tall?meadowArt[1+Math.floor(noise(i,index+51)*3)]:phase<.82?meadowArt[0]:'island-cel-grass';
+      blades.push({x,y,id,kind:tall?'tall-grass':'meadow',region:regionAt(x,y),
+        w:tall?60+size*48:34+size*35,phase:phase*6.28,flip:phase<.37});
     }
   }
   return blades;
@@ -290,8 +295,17 @@ export class IslandTerrain {
       const [mx,my]=scale([patch.x,patch.y]),rx=patch.rx*TILE,ry=patch.ry*TILE;
       if (mx+rx<x||mx-rx>x+CHUNK||my+ry<y||my-ry>y+CHUNK) continue;
       const sheen=c.createRadialGradient(mx,my,0,mx,my,rx);
-      sheen.addColorStop(0,'#c9ed9d59');sheen.addColorStop(.54,'#86be8542');sheen.addColorStop(1,'#679e7b00');
+      sheen.addColorStop(0,'#d6ed946c');sheen.addColorStop(.54,'#aacb6559');sheen.addColorStop(1,'#679e7b00');
       oval(c,mx,my,rx,ry,sheen,-.09);
+      // The warm ridges and cool hollows continue across chunk edges.
+      for (const [offset,width,color] of [[-.39,.28,'#34765f54'],[-.08,.21,'#f7df8169'],[.26,.24,'#4984524f'],[.48,.16,'#e1ed8c5e']]) {
+        const lx=mx+offset*rx*.32,ly=my+offset*ry;
+        c.save();c.translate(lx,ly);c.rotate(-.20+offset*.16);c.scale(rx*.84,ry*width*1.35);
+        const light=c.createRadialGradient(0,0,0,0,0,1);
+        light.addColorStop(0,color);light.addColorStop(.37,color);light.addColorStop(1,'#ffffff00');
+        oval(c,0,0,1,1,light);
+        c.restore();
+      }
     }
     for (let sy=row-1;sy<=row+1;sy++) for (let sx=col-1;sx<=col+1;sx++) {
       const trees=sx===col&&sy===row?entries.plants:canopyAt(sx,sy);
