@@ -1,14 +1,16 @@
-import {TILE} from './content.js?v=b59d47c9eca9';
-import {markers,waters,outline,crossing,fishingDecks,waterBody} from './island-map.js?v=b59d47c9eca9';
-import {fishingPoint} from './island-state.js?v=b59d47c9eca9';
-import {noise} from './scenery.js?v=b59d47c9eca9';
-import {breezeCycle,phaseAngle} from './island-breeze.js?v=b59d47c9eca9';
+import {TILE} from './content.js?v=258f4564df77';
+import {markers,waters,outline,crossing,fishingDecks,waterBody} from './island-map.js?v=258f4564df77';
+import {fishingPoint} from './island-state.js?v=258f4564df77';
+import {noise} from './scenery.js?v=258f4564df77';
+import {breezeCycle,phaseAngle} from './island-breeze.js?v=258f4564df77';
 
 const ponds=new Set(['pond-fish','lily-fish','fern-fish']);
-const fishingSpots=markers.filter(marker=>marker.type==='fish').map(marker=>({
-  id:marker.id, shallow:fishingPoint(marker), deep:fishingPoint(marker,'deep'),
-}));
 const lilyOffsets=[[-162,52],[-94,120],[120,57],[211,134],[282,226]];
+const fishingSpots=markers.filter(marker=>marker.type==='fish').map(marker=>{
+  const shallow=fishingPoint(marker), [x,y]=shallow, body=waterBody(x,y);
+  const lilies=ponds.has(marker.id)?lilyOffsets.filter(([dx,dy])=>waterBody(x+dx,y+dy)===body):[];
+  return {id:marker.id,shallow,deep:fishingPoint(marker,'deep'),body,lilies};
+});
 const flowGuide=[[412,42],[410,68],[402,90],[391,112],[387,133],[387,147],[395,168],
   [411,198],[411,220],[399,241],[376,267],[360,298],[357,316],[365,353],[379,389]];
 const flowSegments=flowGuide.slice(1).map(([x,y],i)=>{
@@ -70,11 +72,7 @@ export class IslandWater {
     for (const index of overlays) {
       const box=waterBounds[index];
       if (box && (box.right<x||box.left>x+width||box.bottom<y||box.top>y+height)) continue;
-      const surface=box?this.terrain.waters[index]:new Path2D();
-      if (!box) {
-        surface.rect(x-88,y-88,width+176,height+176);
-        surface.addPath(this.terrain.land);
-      }
+      const surface=box?this.terrain.waters[index]:this.seaMask;
       c.save();c.clip(surface,box?'nonzero':'evenodd');
       if (waters[index]?.type==='river') {
         const {x,y,width,height}=this.bridgeCut, clear=new Path2D();
@@ -89,9 +87,9 @@ export class IslandWater {
       }
       for (const marker of fishingSpots) {
         const [px,py]=marker.shallow;
-        if (waterBody(px,py)!==index||!visible(px,py,320)) continue;
-        if (ponds.has(marker.id)) for (const [dx,dy] of lilyOffsets) {
-          if (!visible(px+dx,py+dy,20)||waterBody(px+dx,py+dy)!==index) continue;
+        if (marker.body!==index||!visible(px,py,320)) continue;
+        for (const [dx,dy] of marker.lilies) {
+          if (!visible(px+dx,py+dy,20)) continue;
           const wobble=time?Math.sin(time/1120+dx)*3.6:0;
           sprite('island-cel-lilies',px+dx+wobble*.45,py+dy+wobble,25+noise(dx,dy)*18,32,1,dx<0);
         }

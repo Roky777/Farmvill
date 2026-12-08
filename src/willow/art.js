@@ -62,10 +62,14 @@ export class Art {
     return entry;
   }
   get(id) { return this.images.get(id)?.image??null; }
-  async require(pngs=[],terrain=[]) {
+  async require(pngs=[],terrain=[],onDecoded) {
+    const ready=entry=>onDecoded?entry.ready.then(image=>{
+      if (image) onDecoded();
+      return image;
+    }):entry.ready;
     const images=await Promise.all([
-      ...pngs.map(id=>this.load(id).ready),
-      ...terrain.map(id=>this.load(id,'webp').ready),
+      ...pngs.map(id=>ready(this.load(id))),
+      ...terrain.map(id=>ready(this.load(id,'webp'))),
     ]);
     if (images.includes(null)) throw assetError();
   }

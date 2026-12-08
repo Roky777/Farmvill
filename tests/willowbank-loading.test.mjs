@@ -35,6 +35,32 @@ test('an area remains pending until its critical sprite has decoded; failed art 
   } finally { globalThis.Image=original; }
 });
 
+test('loading progress advances only after a picture decodes',async()=>{
+  const original=globalThis.Image;
+  let finishDecode;
+  const pending=new Promise(resolve=>{finishDecode=resolve;});
+  globalThis.Image=class {
+    set src(value) {
+      this.url=value;
+      queueMicrotask(()=>this.onload());
+    }
+    decode() { return this.url.includes('wheat.png')?pending:Promise.resolve(); }
+  };
+  try {
+    let decoded=0;
+    const art=new Art();
+    const ready=art.require(['wheat','bag'],[],()=>{decoded++;});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(decoded,1);
+    assert.ok(art.get('bag'));
+    assert.equal(art.get('wheat'),null);
+    finishDecode();
+    await ready;
+    assert.equal(decoded,2);
+    assert.ok(art.get('wheat'));
+  } finally { globalThis.Image=original; }
+});
+
 test('touch maps to the fixed landscape camera through the letterboxed canvas',()=>{
   const camera=new Camera();
   camera.update({mapId:'farm',x:780,y:450,facing:'north'},true);

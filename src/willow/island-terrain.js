@@ -1,9 +1,9 @@
-import {TILE} from './content.js?v=b59d47c9eca9';
-import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=b59d47c9eca9';
-import {waterBody} from './island-water.js?v=b59d47c9eca9';
-import {noise} from './scenery.js?v=b59d47c9eca9';
+import {TILE} from './content.js?v=258f4564df77';
+import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=258f4564df77';
+import {waterBody} from './island-water.js?v=258f4564df77';
+import {noise} from './scenery.js?v=258f4564df77';
 import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, nearTrail,buildings, markers, signs, yards, clearings,fieldSites,treeKey,
-  contains, isSand, isWater, regionAt,farmCell,tutorialFarmId,overlapsLegacyPlot} from './island-map.js?v=b59d47c9eca9';
+  contains, isSand, isWater, regionAt,farmCell,tutorialFarmId,overlapsLegacyPlot} from './island-map.js?v=258f4564df77';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
@@ -260,14 +260,26 @@ export class IslandTerrain {
       c.strokeStyle=color;c.lineWidth=i%2?.87:1.18;c.stroke(strokes[i]);
     }
   }
-  prepare(view) {
-    const {x,y,width,height}=view, tiles=[];
+  *chunkCoordinates(view) {
+    const {x,y,width,height}=view;
     const firstX=Math.floor((x-FOLIAGE_MARGIN)/CHUNK), lastX=Math.floor((x+width+FOLIAGE_MARGIN)/CHUNK);
     const firstY=Math.floor((y-FOLIAGE_MARGIN)/CHUNK), lastY=Math.floor((y+height+FOLIAGE_MARGIN)/CHUNK);
     for (let row=firstY;row<=lastY;row++) for (let col=firstX;col<=lastX;col++) {
-      tiles.push(this.chunk(col,row));
+      yield [col,row];
     }
-    return tiles;
+  }
+  prepare(view) {
+    return Array.from(this.chunkCoordinates(view),([col,row])=>this.chunk(col,row));
+  }
+  async warm(view) {
+    let slice=performance.now();
+    for (const [col,row] of this.chunkCoordinates(view)) {
+      this.chunk(col,row);
+      if (performance.now()-slice>=8) {
+        await new Promise(resolve=>setTimeout(resolve,0));
+        slice=performance.now();
+      }
+    }
   }
   geometry(col,row) {
     const key=col+','+row;

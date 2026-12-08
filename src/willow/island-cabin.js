@@ -1,4 +1,4 @@
-import {farmerScale} from './island-farmer.js?v=b59d47c9eca9';
+import {farmerScale} from './island-farmer.js?v=258f4564df77';
 
 export const cabinView={x:0,y:0,width:1000,height:562.5};
 export const cabinStart={x:303,y:272,facing:'south'};

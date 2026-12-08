@@ -139,3 +139,21 @@ New plots start with a tree and wind-bent tall grass. A chop animation takes the
 Equip the hoe from the bag to reveal the farm grid in unlocked growing areas. Cut tall grass, chop trees, and move stones or stumps before tilling. Each square then uses the regular sow, water, and harvest actions. Empty custom beds can be flattened with the gold action while the hoe is equipped.
 
 `island-farmer-garden-tools.png` packs four 160 × 160 keyframes for each hoe, axe, and watering-can action. The first three rows face front-right and the last three face back-right. Mirroring supplies the left-facing poses. Each frame has a shared foot anchor, and the watering frames have individual spout anchors. Crop and ground changes commit at tool contact.
+
+## Island title and loading screens
+
+The built-in ImageGen tool produced the cove illustration, wooden title sign, and Play button. The screens share the illustration and sign. The cove has a smaller WebP delivery copy with a full PNG fallback. The sign and button use transparent PNGs.
+
+### Final generation prompts
+
+**Cove illustration** (`island-launch-cove.png` and `island-launch-cove.webp`)
+
+> Use case: identity preserve and precise object edit. Input 1 is the edit target; input 2 is the exact game character reference, front view is top half. In the wide island game title illustration, replace only the character by the cabin with our short cartoon adult farmer: male original farmer, plump brown mustache and sideburns, very short brown hair, giant straw hat, green tee, ultramarine blue bib overalls with golden buttons, brown boots, exact proportions and face from reference. Make him smiling, greeting with one hand on the hat brim, painted with the same illustration medium as the environment so the art feels unified. Keep him about the same height in the composition or 10% shorter and the same spot. Retain all environment art and framing, the clean open center, no typography, no labels. 16:9 landscape.
+
+**Title sign** (`island-launch-sign.png`)
+
+> Use case: logo-brand. Single transparent PNG logo for a cozy illustrated farming game, exactly “Willowbank” on the first line and “Market” on the second line, centered text, title case, correctly spelled, strongly legible even small. Thick creamy pale gold hand-carved letters with dark warm shadows, playful rounded typography. A compact shaped artisanal teal-green blue hand-painted wooden shop sign with a double trim in honey-colored wood and only a small sprouting leaf at top. Original silhouette with a wide upper line and a narrower softly curved lower line, restrained leaf accents on the corners, a few tiny pale highlights painted on the letters. Warm storybook cartoon outlines and low texture, rich contrast. Sign fills most of the horizontal 2.4:1 composition with a narrow transparent margin and no outer shadows beyond the sign. Single complete asset, no other elements and no extra text.
+
+**Play button** (`island-launch-play.png`)
+
+> Use case: ui-mockup. Single transparent PNG primary Play button for a warm hand-painted 2D children's cozy island farming game. One softly rounded square tall chunky persimmon orange enamel button, playful depth and tactile bevel, honeyed light along upper-left rounded edge, strong dark warm brown thin cartoon outline, coral-orange to golden ochre, a centered large simple cream right-facing play triangle with softly rounded corners, a small pair of glints on the surface. Slightly exaggerated cozy storybook cartoon, face straight toward camera with no perspective skew, as a carefully painted sprite. Clean outside alpha, only the one button, zero letters, no separate artifacts, fills square canvas with a narrow margin.
