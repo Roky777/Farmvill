@@ -1,5 +1,5 @@
-import {TILE,center} from './content.js?v=fad05a1c2894';
-import {maps,nodes,canReach,footClear} from './maps.js?v=fad05a1c2894';
+import {TILE,center} from './content.js?v=bdcc4ebb3975';
+import {maps,nodes,canReach,footClear} from './maps.js?v=bdcc4ebb3975';
 
 export const WIDTH=960, HEIGHT=540, STEP=1/60;
 export const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
