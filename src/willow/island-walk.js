@@ -1,4 +1,4 @@
-import {walkable} from './island-map.js?v=027cc1f78632';
+import {walkable} from './island-map.js?v=69b2d61b601f';
 
 const spacing=24;
 const around=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];

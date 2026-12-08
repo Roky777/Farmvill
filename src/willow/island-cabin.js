@@ -3,6 +3,16 @@ export const cabinStart={x:303,y:272,facing:'south'};
 export const cabinDoor={x:495,y:454,facing:'north'};
 export const inCabin=s=>s.wake||s.indoors===true;
 
+export function cabinCamera(room,aspect) {
+  const width=Math.min(cabinView.width,cabinView.height*aspect);
+  const height=width/aspect;
+  const {x,y}=room;
+  const centerX=Math.max(x-width*.33,Math.min(x+width*.33,500));
+  const centerY=Math.max(y-height*.33,Math.min(y+height*.33,320));
+  return {width,height,x:Math.max(0,Math.min(cabinView.width-width,centerX-width/2)),
+    y:Math.max(0,Math.min(cabinView.height-height,centerY-height/2))};
+}
+
 export const cabinFixtures=[
   {id:'bed',name:'Bed',x:299,y:266,hit:[.128,.11,.267,.49]},
   {id:'window',name:'Window',x:350,y:183,hit:[.275,.064,.439,.223]},

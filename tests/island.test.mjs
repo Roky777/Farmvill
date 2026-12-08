@@ -13,7 +13,7 @@ import {SAVE,HOUR,BEDTIME,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tic
 import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from '../src/willow/island-angling.js';
 import {requestStatus} from '../src/willow/island-requests.js';
 import {castFromShore,completeRequest} from '../src/willow/island-state.js';
-import {cabinFixtures,cabinStart,cabinWalkable} from '../src/willow/island-cabin.js';
+import {cabinFixtures,cabinStart,cabinWalkable,cabinCamera,cabinView} from '../src/willow/island-cabin.js';
 import {enterCabin,restInCabin,moveChestStack} from '../src/willow/island-state.js';
 import {tractorHome,tractorArt,tractorWalkable,tractorPose,wheelTurn} from '../src/willow/island-tractor.js';
 import {toggleTractor} from '../src/willow/island-state.js';
@@ -740,6 +740,18 @@ test('the cabin has walkable routes to all furnishings and blocks the beds and c
   assert.equal(cabinWalkable(190,230),false);
   assert.equal(cabinWalkable(750,150),false);
   assert.equal(cabinWalkable(495,497),false);
+});
+
+test('the cabin fills landscape aspect ratios at the correct scale and keeps the farmer in view',()=>{
+  for (const aspect of [4/3,16/9,2.15,3.2]) {
+    for (const room of [cabinStart,...cabinFixtures]) {
+      const view=cabinCamera(room,aspect);
+      assert.ok(Math.abs(view.width/view.height-aspect)<1e-9);
+      assert.ok(view.x>=0&&view.y>=0&&view.x+view.width<=cabinView.width+1e-9);
+      assert.ok(view.y+view.height<=cabinView.height+1e-9);
+      assert.ok(room.x>view.x&&room.x<view.x+view.width&&room.y>view.y&&room.y<view.y+view.height);
+    }
+  }
 });
 
 test('cabin storage safely transfers capacity, persists, and daytime rest works once per day',()=>{

@@ -1,6 +1,6 @@
-import {TILE} from './content.js?v=027cc1f78632';
-import {inCabin} from './island-cabin.js?v=027cc1f78632';
-import {ISLAND_WIDTH,ISLAND_HEIGHT,landBank,inlandBanks,regions,sand,trails,markerById,openRegion,regionAt} from './island-map.js?v=027cc1f78632';
+import {TILE} from './content.js?v=69b2d61b601f';
+import {inCabin} from './island-cabin.js?v=69b2d61b601f';
+import {ISLAND_WIDTH,ISLAND_HEIGHT,landBank,inlandBanks,regions,sand,trails,markerById,openRegion,regionAt} from './island-map.js?v=69b2d61b601f';
 
 const colors=['#a7ce84','#79b698','#93c999','#c5d993'];
 const landmarks=[
