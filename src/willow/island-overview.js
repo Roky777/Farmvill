@@ -1,6 +1,6 @@
-import {TILE} from './content.js?v=1cdddde123d9';
-import {inCabin} from './island-cabin.js?v=1cdddde123d9';
-import {ISLAND_WIDTH,ISLAND_HEIGHT,landBank,inlandBanks,regions,sand,trails,markerById,openRegion,regionAt} from './island-map.js?v=1cdddde123d9';
+import {TILE} from './content.js?v=7f289c34384f';
+import {inCabin} from './island-cabin.js?v=7f289c34384f';
+import {ISLAND_WIDTH,ISLAND_HEIGHT,landBank,inlandBanks,regions,sand,trails,markerById,openRegion,regionAt} from './island-map.js?v=7f289c34384f';
 
 const colors=['#a7ce84','#79b698','#93c999','#c5d993'];
 const landmarks=[
@@ -13,6 +13,80 @@ export function overviewPosition(s) {
   const point=inCabin(s)?markerById.cabin:s.player;
   const area=regions[regionAt(point.x,point.y)]?.name??regions[0].name;
   return {x:point.x/TILE,y:point.y/TILE,name:inCabin(s)?'Inside your cabin':s.afloat?'Moonwater':area};
+}
+
+export function bindOverviewControls(viewport,canvas,controls,position) {
+  const maxZoom=4, step=1.5;
+  const playerAnchor={x:position.x/ISLAND_WIDTH,y:position.y/ISLAND_HEIGHT};
+  const pointers=new Map();
+  let zoom=1, x=0, y=0;
+  const limit=(n,min,max)=>Math.min(max,Math.max(min,n));
+  const update=()=>{
+    x=limit(x,1-zoom,0);
+    y=limit(y,1-zoom,0);
+    canvas.style.transform='translate('+x*100+'%, '+y*100+'%) scale('+zoom+')';
+    controls.out.disabled=zoom===1;
+    controls.in.disabled=zoom===maxZoom;
+    controls.reset.disabled=zoom===1;
+    viewport.classList.toggle('can-pan',zoom>1);
+  };
+  const zoomAt=(next,anchor={x:.5,y:.5},destination=anchor)=>{
+    const target=limit(next,1,maxZoom), ratio=target/zoom;
+    x=destination.x-(anchor.x-x)*ratio;
+    y=destination.y-(anchor.y-y)*ratio;
+    zoom=target;
+    update();
+  };
+  const point=event=>{
+    const rect=canvas.parentElement.getBoundingClientRect();
+    return {x:(event.clientX-rect.left)/rect.width,y:(event.clientY-rect.top)/rect.height,
+      clientX:event.clientX,clientY:event.clientY};
+  };
+  const center=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+  const distance=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+  const zoomIn=()=>zoom===1?zoomAt(step,playerAnchor,{x:.5,y:.5}):zoomAt(zoom*step);
+  controls.in.onclick=zoomIn;
+  controls.out.onclick=()=>zoomAt(zoom/step);
+  controls.reset.onclick=()=>zoomAt(1);
+  viewport.addEventListener('wheel',event=>{
+    event.preventDefault();
+    if (event.deltaY) zoomAt(zoom*(event.deltaY<0?1.12:1/1.12),point(event));
+  },{passive:false});
+  viewport.addEventListener('pointerdown',event=>{
+    if (event.button!==0||pointers.size>=2) return;
+    viewport.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId,point(event));
+  });
+  viewport.addEventListener('pointermove',event=>{
+    const previous=pointers.get(event.pointerId);
+    if (!previous) return;
+    const next=point(event);
+    const other=[...pointers].find(([id])=>id!==event.pointerId)?.[1];
+    pointers.set(event.pointerId,next);
+    if (other) {
+      zoomAt(zoom*distance(next,other)/Math.max(1,distance(previous,other)),
+        center(previous,other),center(next,other));
+    } else {
+      x+=next.x-previous.x;
+      y+=next.y-previous.y;
+      update();
+    }
+  });
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+    viewport.addEventListener(type,event=>pointers.delete(event.pointerId));
+  }
+  viewport.addEventListener('keydown',event=>{
+    const arrows={ArrowLeft:[.12,0],ArrowRight:[-.12,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]};
+    if (event.key==='+'||event.key==='=') zoomIn();
+    else if (event.key==='-') zoomAt(zoom/step);
+    else if (event.key==='0') zoomAt(1);
+    else if (arrows[event.key]) {
+      const [dx,dy]=arrows[event.key];
+      x+=dx;y+=dy;update();
+    } else return;
+    event.preventDefault();
+  });
+  update();
 }
 
 function trace(ctx,points,close=true) {

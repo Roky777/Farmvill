@@ -1,21 +1,21 @@
-import {Art,artURL} from './art.js?v=1cdddde123d9';
-import {Sound} from './audio.js?v=1cdddde123d9';
-import {clamp,joystick,worldPoint} from './engine.js?v=1cdddde123d9';
-import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=1cdddde123d9';
-import {IslandRenderer,islandArt} from './island-render.js?v=1cdddde123d9';
+import {Art,artURL} from './art.js?v=7f289c34384f';
+import {Sound} from './audio.js?v=7f289c34384f';
+import {clamp,joystick,worldPoint} from './engine.js?v=7f289c34384f';
+import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=7f289c34384f';
+import {IslandRenderer,islandArt} from './island-render.js?v=7f289c34384f';
 import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,fishingWaterBody,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED,fieldSites,treeKey,
-  farmCell,farmTile,farmGround} from './island-map.js?v=1cdddde123d9';
-import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=1cdddde123d9';
-import {requestStatus,requests} from './island-requests.js?v=1cdddde123d9';
-import {cabinCamera,cabinStart,cabinWalkable,closeFixture,tappedFixture,inCabin,wakeDuration} from './island-cabin.js?v=1cdddde123d9';
-import {islandWeather} from './island-weather.js?v=1cdddde123d9';
-import {drawOverview} from './island-overview.js?v=1cdddde123d9';
-import {islandMissions} from './island-missions.js?v=1cdddde123d9';
-import {tractorWalkable,tractorStep,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=1cdddde123d9';
-import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=1cdddde123d9';
-import {walkTo} from './island-walk.js?v=1cdddde123d9';
-import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,bedSeed,fieldWork,newIsland,readIsland,castFromShore,reel,interact,completeRequest,returnToBed,toolKit,hoeAction,workFarm,clearFarmGround,plotAction,collectLogs,claimIslandMission,farmLesson,
-  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=1cdddde123d9';
+  farmCell,farmTile,farmGround} from './island-map.js?v=7f289c34384f';
+import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=7f289c34384f';
+import {requestStatus,requests} from './island-requests.js?v=7f289c34384f';
+import {cabinCamera,cabinStart,cabinWalkable,closeFixture,tappedFixture,inCabin,wakeDuration} from './island-cabin.js?v=7f289c34384f';
+import {islandWeather} from './island-weather.js?v=7f289c34384f';
+import {bindOverviewControls,drawOverview} from './island-overview.js?v=7f289c34384f';
+import {islandMissions} from './island-missions.js?v=7f289c34384f';
+import {tractorWalkable,tractorStep,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=7f289c34384f';
+import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=7f289c34384f';
+import {walkTo} from './island-walk.js?v=7f289c34384f';
+import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,bedSeed,fieldWork,newIsland,readIsland,castFromShore,reel,interact,completeRequest,returnToBed,hoeAction,workFarm,clearFarmGround,plotAction,collectLogs,claimIslandMission,farmLesson,
+  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=7f289c34384f';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -86,6 +86,7 @@ export class IslandGame {
       if (this.cast) this.nudgeLure();
       else this.armCast(this.shoreAim(true)??this.schoolAim());
     },'island-deep-cast'));
+    this.action.after(this.actionStatus=el('p',{class:'island-action-status',role:'status',hidden:''}));
     const nav=this.hud.querySelector('.hud-nav');
     const shortcut=(label,art,action)=>{
       const control=button('',action,'small');
@@ -272,7 +273,7 @@ export class IslandGame {
           if (this.cast?.fight&&!this.drift) this.holdLine(true);
           else this.act();
         }
-      } else if (/^[1-5]$/.test(key)) {
+      } else if (/^[1-6]$/.test(key)) {
         this.selectTool(this.s.tools[Number(key)-1]);
       } else if (key==='h'&&!event.repeat) {
         this.selectTool('hoe');
@@ -1010,6 +1011,8 @@ export class IslandGame {
       const label=found?this.fixtureLabel(found):'Look around';
       if (this.actionKey!==label) { this.actionKey=label;this.action.textContent=label; }
       this.action.disabled=!found||this.dialog.open;
+      this.action.hidden=!found;
+      this.actionStatus.hidden=true;
       this.tackleButton.hidden=true;this.returnBoat.hidden=true;this.rodRest.hidden=true;this.castMeter.hidden=true;
       return;
     }
@@ -1042,8 +1045,11 @@ export class IslandGame {
       this.actionKey=actionKey;
       this.action.replaceChildren(...(picture?[icon(picture)]:[]),document.createTextNode(label));
     }
-    this.action.disabled=['Explore','Growing','Soil watered','Crop ready','Crop planted','Needs clearing','Tree in the way','Tractor in the way','Bed in the way','Basket soaking','Use hoe','Use shears'].includes(label)||
-      this.dialog.open||this.toolAnimationBusy();
+    const passive=['Explore','Growing','Soil watered','Crop ready','Crop planted','Needs clearing','Tree in the way','Tractor in the way','Bed in the way','Basket soaking','Use hoe','Use shears'].includes(label);
+    this.action.hidden=passive;
+    this.action.disabled=passive||this.dialog.open||this.toolAnimationBusy();
+    this.actionStatus.hidden=!passive||label==='Explore';
+    if (!this.actionStatus.hidden&&this.actionStatus.textContent!==label) this.actionStatus.textContent=label;
     const canNudge=!!(this.cast&&s.request>0&&!this.cast.fight&&s.age<this.cast.bite&&!this.drift);
     const secondary=canNudge?'Nudge lure':'Cast farther';
     if (this.deepCast.textContent!==secondary) this.deepCast.textContent=secondary;
@@ -1089,14 +1095,7 @@ export class IslandGame {
       if (!lesson||!this.isLessonSquare(cell,true)||!canInteract(this.s.player,cell,this.s.flags)) return;
       this.manualCan=false;
       this.activeTool={grass:'shears',till:'hoe',sow:'seed',water:'can'}[lesson];
-      if (lesson==='grass'||lesson==='till') {
-        if (!this.s.tools.includes(this.activeTool)) {
-          const index=this.s.tools.findIndex(tool=>careTools.includes(tool));
-          this.s.tools[index<0?this.s.tools.length-1:index]=this.activeTool;
-          this.renderTools();
-        }
-        return this.useHoe(cell);
-      }
+      if (lesson==='grass'||lesson==='till') return this.useHoe(cell);
       target=cell;
     }
     if (target?.type==='hoe') {
@@ -1238,7 +1237,7 @@ export class IslandGame {
     this.tray.replaceChildren(...this.s.tools.map(tool=>{
       const node=button('',()=>this.selectTool(tool));
       node.dataset.tool=tool;
-      node.setAttribute('aria-label',tools[tool]);node.title=tools[tool];
+      node.setAttribute('aria-label',tools[tool]);
       node.append(icon(tool));
       return node;
     }));
@@ -1354,12 +1353,21 @@ export class IslandGame {
   }
   map() {
     const panel=el('div',{class:'island-overview'});
+    const viewport=el('div',{class:'island-map-viewport',tabindex:'0',role:'group',
+      'aria-label':'Map view. Use plus and minus to zoom, arrow keys to pan, and zero to reset.'});
     const canvas=el('canvas',{role:'img',class:'island-overview-map'});
     const position=drawOverview(canvas,this.s);
     canvas.setAttribute('aria-label','Whole island map. You are here: '+position.name+'.');
     const key=el('div',{class:'island-overview-key'});
     const location=el('p',{class:'island-overview-position'});
     location.append(el('span',{},'You are here'),el('strong',{},position.name));
+    const bar=el('div',{class:'island-map-zoom',role:'group','aria-label':'Map zoom'});
+    const controls={};
+    for (const [id,text,label] of [['out','−','Zoom out'],['in','+','Zoom in'],['reset','Fit','Fit whole island']]) {
+      const control=el('button',{type:'button','aria-label':label},text);
+      controls[id]=control;
+      bar.append(control);
+    }
     const list=el('ul',{'aria-label':'Island regions'});
     for (const [i,{name}] of regions.entries()) {
       const locked=i>openRegion(this.s.flags);
@@ -1367,9 +1375,11 @@ export class IslandGame {
       if (locked) item.append(el('span',{},'Locked'));
       list.append(item);
     }
-    key.append(location,list);
-    panel.append(canvas,key);
+    key.append(location,bar,list);
+    viewport.append(canvas);
+    panel.append(viewport,key);
     this.body.append(panel);
+    bindOverviewControls(viewport,canvas,controls,position);
   }
   tile(id,n,action) {
     const tile=button('',action,'island-slot');
@@ -1416,17 +1426,6 @@ export class IslandGame {
     controls.lastElementChild.setAttribute('aria-label','Settings');
     this.body.append(grid,detail,controls);
     const shortcuts=el('div',{class:'actions'});
-    for (const spare of toolKit.filter(tool=>!this.s.tools.includes(tool))) {
-      const equip=button('Equip '+tools[spare],()=>{
-        const slot=pending??this.s.tools.findIndex(tool=>careTools.includes(tool));
-        this.s.tools[slot<0?this.s.tools.length-1:slot]=spare;
-        this.renderTools();this.save();this.dialog.close();
-        if (this.activeTool===spare) this.activeTool=null;
-        this.selectTool(spare);
-      },'island-spare-tool');
-      equip.prepend(icon(spare));
-      shortcuts.append(equip);
-    }
     shortcuts.append(button('Island missions',()=>this.show('missions')));
     if (farmLesson(this.s)&&this.s.lessonPlot) shortcuts.append(button('Choose another plot',()=>{
       this.s.lessonPlot=null;
@@ -1435,8 +1434,8 @@ export class IslandGame {
       this.save();
       this.refresh();
     }));
+    if (this.s.sold) shortcuts.append(button('Fish album',()=>this.show('journal')));
     this.body.append(shortcuts);
-    if (this.s.sold) this.body.append(button('Fish album',()=>this.show('journal')));
   }
   fixtureLabel(fixture) {
     const s=this.s;

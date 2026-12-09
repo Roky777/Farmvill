@@ -30,13 +30,13 @@ import {workFarm,hoeAction,clearFarmGround,plotAction,collectLogs,sleep,farmLess
 const island=()=>({...newIsland(),wake:false});
 const legacyIsland=()=>({...island(),legacyFarm:{'wheat-bed':true,'carrot-bed':true}});
 
-test('the fifth tool slot fills in without moving tools in a four-slot save',()=>{
+test('the six-slot toolbar fills in missing tools and keeps the order from older saves',()=>{
   const s=island(), storage={getItem:()=>JSON.stringify(s)};
-  assert.deepEqual(s.tools,['seed','can','rod','axe','hoe']);
+  assert.deepEqual(s.tools,['seed','can','rod','axe','hoe','shears']);
   s.tools=['axe','rod','can','seed'];
-  assert.deepEqual(readIsland(storage).tools,['axe','rod','can','seed','hoe']);
-  s.tools=['hoe','can','seed','rod'];
-  assert.deepEqual(readIsland(storage).tools,['hoe','can','seed','rod','shears']);
+  assert.deepEqual(readIsland(storage).tools,['axe','rod','can','seed','hoe','shears']);
+  s.tools=['shears','hoe','can','seed','rod'];
+  assert.deepEqual(readIsland(storage).tools,['shears','hoe','can','seed','rod','axe']);
   s.tools.push('axe');
   assert.deepEqual(readIsland(storage).tools,s.tools);
 });

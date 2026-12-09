@@ -1,12 +1,12 @@
-import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=1cdddde123d9';
-import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=1cdddde123d9';
-import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=1cdddde123d9';
-import {aimCast,closeToSchool} from './island-angling.js?v=1cdddde123d9';
-import {requestStatus,requests} from './island-requests.js?v=1cdddde123d9';
-import {TILE} from './content.js?v=1cdddde123d9';
-import {rainSoaks,rainStarts} from './island-weather.js?v=1cdddde123d9';
-import {islandMissions} from './island-missions.js?v=1cdddde123d9';
-import {markers,markerById,available,canInteract,start,walkable,openRegion,MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId,retiredPlots,overlapsLegacyPlot} from './island-map.js?v=1cdddde123d9';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=7f289c34384f';
+import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=7f289c34384f';
+import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=7f289c34384f';
+import {aimCast,closeToSchool} from './island-angling.js?v=7f289c34384f';
+import {requestStatus,requests} from './island-requests.js?v=7f289c34384f';
+import {TILE} from './content.js?v=7f289c34384f';
+import {rainSoaks,rainStarts} from './island-weather.js?v=7f289c34384f';
+import {islandMissions} from './island-missions.js?v=7f289c34384f';
+import {markers,markerById,available,canInteract,start,walkable,openRegion,MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId,retiredPlots,overlapsLegacyPlot} from './island-map.js?v=7f289c34384f';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -57,8 +57,7 @@ export function fishingPoint(marker,depth) {
 }
 
 export const cropRegion={wheat:0,carrot:0,strawberry:1,pumpkin:2,seaBean:3};
-export const tools=['seed','can','rod','axe','hoe'];
-export const toolKit=[...tools,'shears'];
+export const tools=['seed','can','rod','axe','hoe','shears'];
 export function newIsland() {
   return {version:1,mapRevision:MAP_REVISION,wake:true,indoors:false,room:{...cabinStart},chest:{},napDay:0,windowOpen:true,tractor:{...tractorHome},player:{...start,facing:'south'},time:0,age:0,day:1,coins:0,energy:100,
     bag:{},seedsGiven:false,beds:{},fields:{},farm:{},wetSoil:{},groundCleared:{},grown:{},flags:{},catches:{},buckets:{},berries:{},deepCatches:{},decor:{},basket:null,boat:false,request:0,fieldCatches:{},records:{},gear:{},bait:null,afloat:false,expedition:0,boatName:'Sea Daisy',treeCuts:{},logDrops:{},taught:{},shells:{},
@@ -93,9 +92,9 @@ export function readIsland(storage) {
         (s.boat!==undefined && (typeof s.boat!=='boolean' || s.boat&&!s.flags['shell-path'])) ||
         !record(s.berries,(id,n)=>markerById[id]?.type==='berry'&&nonnegative(n)) ||
         !integer(s.breadDay) || !Object.hasOwn(crops,s.seed) ||
-        !Array.isArray(s.tools) || ![tools.length-1,tools.length].includes(s.tools.length) ||
+        !Array.isArray(s.tools) || s.tools.length<4 || s.tools.length>tools.length ||
         new Set(s.tools).size!==s.tools.length ||
-        !s.tools.every(tool=>toolKit.includes(tool)) ||
+        !s.tools.every(tool=>tools.includes(tool)) ||
         !s.settings || !['music','effects'].every(id=>nonnegative(s.settings[id])&&s.settings[id]<=1) ||
         !['reduced','assist'].every(id=>typeof s.settings[id]==='boolean')) return newIsland();
     if (!record(s.shells,(id,v)=>markerById[id]?.type==='shell'&&v===true)) s.shells={};
@@ -104,9 +103,7 @@ export function readIsland(storage) {
       s.farmLessonDone=s.seedsGiven||s.watered||s.sold;
       if (s.tools.includes('shears')&&!s.tools.includes('axe')) s.tools=s.tools.map(tool=>tool==='shears'?'axe':tool);
     }
-    if (s.tools.length<tools.length) {
-      s.tools.push(['hoe','shears',...toolKit].find(tool=>!s.tools.includes(tool)));
-    }
+    if (s.tools.length<tools.length) s.tools=[...new Set([...s.tools,'hoe','shears',...tools])];
     if (!record(s.treeCuts,(id,n)=>/^\d{1,5},\d{1,5}$/.test(id)&&[1,2,3].includes(n))) s.treeCuts={};
     if (!record(s.logDrops,(id,n)=>s.treeCuts[id]===3&&n===2)) s.logDrops={};
     if (!record(s.groundCleared,(id,v)=>/^\d{1,5},\d{1,5}$/.test(id)&&v===true)) s.groundCleared={};
