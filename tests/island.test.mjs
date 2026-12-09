@@ -9,7 +9,7 @@ import {islandMissions} from '../src/willow/island-missions.js';
 import {claimIslandMission} from '../src/willow/island-state.js';
 import {rainStarts} from '../src/willow/island-weather.js';
 import {islandArt} from '../src/willow/island-render.js';
-import {IslandTerrain} from '../src/willow/island-terrain.js';
+import {IslandTerrain,isFarmCover} from '../src/willow/island-terrain.js';
 import {farmerFrame,farmerHeading,straightenStick,stride,castRelease,visualDuration,farmerPoint,farmerScale,toolTip,toolContact} from '../src/willow/island-farmer.js';
 import {markers,markerById,start,walkable,canInteract,available,openRegion,regionAt,contains,outline,isWater,waterBody,fishingWaterBody,trails,WALK_SPEED,landBank,inlandBanks,fieldSites} from '../src/willow/island-map.js';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,FAINT,newIsland,readIsland,interact,phase,tick,castAt,reel,trade,eat,bedSeed,returnToBed,fieldWork} from '../src/willow/island-state.js';
@@ -318,6 +318,25 @@ test('the first farming lesson requires shears, hoe, seed and water before a tim
   assert.ok(loaded.farmLessonDone);
   tick(loaded,1);
   assert.equal(phase(loaded,plot.id),'ready');
+});
+
+test('visible ground cover makes an ordinary farm square cuttable once',()=>{
+  const s=island(), terrain=Object.create(IslandTerrain.prototype);
+  terrain.geometryCache=new Map();
+  const covered=farmCells.find(cell=>!cell.wild&&farmGround(cell,s.flags)&&terrain.hasFarmCover(cell));
+  assert.ok(covered);
+  for (const kind of ['grass','meadow','tall-grass','flower','understory']) assert.ok(isFarmCover({kind}));
+  for (const kind of ['rock','tree','shell','crab']) assert.equal(isFarmCover({kind}),false);
+  s.player={...s.player,x:covered.x,y:covered.y};
+  const hasCover=terrain.hasFarmCover(covered);
+  assert.equal(hoeAction(s,covered,hasCover),'Clear grass');
+  assert.equal(workFarm(s,covered.id,false,{hasCover}).ok,false);
+  assert.equal(workFarm(s,covered.id,false,{hasCover,tool:'shears'}).ok,true);
+  assert.equal(s.energy,99);
+  const loaded=readIsland({getItem:()=>JSON.stringify(s)});
+  assert.equal(hoeAction(loaded,covered,hasCover),'Till soil');
+  assert.equal(workFarm(loaded,covered.id,false,{hasCover,tool:'shears'}).ok,false);
+  assert.equal(workFarm(loaded,covered.id,false,{hasCover}).ok,true);
 });
 
 test('new islands have no free beds at the old garden and older active crops remain harvestable',()=>{

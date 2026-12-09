@@ -1,15 +1,17 @@
-import {TILE} from './content.js?v=7f289c34384f';
-import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=7f289c34384f';
-import {waterBody} from './island-water.js?v=7f289c34384f';
-import {noise} from './scenery.js?v=7f289c34384f';
+import {TILE} from './content.js?v=e8ea2ee6b74e';
+import {insidePatch,jungleAt,meadows,groundColors,slopeLight,meadowCoverage} from './island-biomes.js?v=e8ea2ee6b74e';
+import {waterBody} from './island-water.js?v=e8ea2ee6b74e';
+import {noise} from './scenery.js?v=e8ea2ee6b74e';
 import {outline, landBank,inlandBanks,regions, waters, crossing, sand, trails, nearTrail,buildings, markers, signs, yards, clearings,fieldSites,treeKey,
-  contains, isSand, isWater, regionAt,farmCell,tutorialFarmId,overlapsLegacyPlot} from './island-map.js?v=7f289c34384f';
+  contains, isSand, isWater, regionAt,farmCell,farmTile,farmStep,tutorialFarmId,overlapsLegacyPlot} from './island-map.js?v=e8ea2ee6b74e';
 
 const CHUNK = 512;
 const FOLIAGE_MARGIN = 280;
 const CACHE_LIMIT = 32;
 const STONE_REACH = 34;
 const BOULDER_WIDTH = 42;
+const farmCoverKinds=new Set(['grass','meadow','tall-grass','flower','understory']);
+export const isFarmCover=plant=>farmCoverKinds.has(plant.kind);
 export const steppingStones=Array.from({length:6},(_,i)=>'island-flagstone-'+(i+1));
 export const meadowArt=['sungrass-short','sungrass-lime','sungrass-seed','sungrass-shade'].map(id=>'island-'+id);
 const LIGHT_SAMPLE=4;
@@ -287,9 +289,24 @@ export class IslandTerrain {
     if (this.geometryCache.has(key)) return this.geometryCache.get(key);
     const entries=foliageAt(col,row);
     entries.solids=entries.plants.filter(p=>p.kind==='tree'||p.kind==='rock'&&p.w>27);
+    entries.farmCover=new Set();
+    for (const plant of entries.plants) {
+      if (!isFarmCover(plant)) continue;
+      const cell=farmTile(plant.x,plant.y);
+      if (cell) entries.farmCover.add(cell.id);
+    }
     this.geometryCache.set(key,entries);
     if (this.geometryCache.size>64) this.geometryCache.delete(this.geometryCache.keys().next().value);
     return entries;
+  }
+  hasFarmCover(cell) {
+    const left=cell.x-farmStep.x/2, top=cell.y-farmStep.y/2;
+    for (let row=Math.floor(top/CHUNK);row*CHUNK<top+farmStep.y;row++) {
+      for (let col=Math.floor(left/CHUNK);col*CHUNK<left+farmStep.x;col++) {
+        if (this.geometry(col,row).farmCover.has(cell.id)) return true;
+      }
+    }
+    return false;
   }
   nearbyObstacles(x,y,reach) {
     const solids=[];

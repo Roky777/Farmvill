@@ -1,12 +1,12 @@
-import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=7f289c34384f';
-import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=7f289c34384f';
-import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=7f289c34384f';
-import {aimCast,closeToSchool} from './island-angling.js?v=7f289c34384f';
-import {requestStatus,requests} from './island-requests.js?v=7f289c34384f';
-import {TILE} from './content.js?v=7f289c34384f';
-import {rainSoaks,rainStarts} from './island-weather.js?v=7f289c34384f';
-import {islandMissions} from './island-missions.js?v=7f289c34384f';
-import {markers,markerById,available,canInteract,start,walkable,openRegion,MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId,retiredPlots,overlapsLegacyPlot} from './island-map.js?v=7f289c34384f';
+import {cabinStart,cabinDoor,cabinWalkable,inCabin} from './island-cabin.js?v=e8ea2ee6b74e';
+import {nearTractor,tractorHome,tractorWalkable} from './island-tractor.js?v=e8ea2ee6b74e';
+import {baitRecipes,offshore,boatWalkable,expeditionRequests,fishLength} from './island-expedition.js?v=e8ea2ee6b74e';
+import {aimCast,closeToSchool} from './island-angling.js?v=e8ea2ee6b74e';
+import {requestStatus,requests} from './island-requests.js?v=e8ea2ee6b74e';
+import {TILE} from './content.js?v=e8ea2ee6b74e';
+import {rainSoaks,rainStarts} from './island-weather.js?v=e8ea2ee6b74e';
+import {islandMissions} from './island-missions.js?v=e8ea2ee6b74e';
+import {markers,markerById,available,canInteract,start,walkable,openRegion,MAP_REVISION,fieldSites,farmCell,farmGround,tutorialFarmId,retiredPlots,overlapsLegacyPlot} from './island-map.js?v=e8ea2ee6b74e';
 
 export const HOUR=30_000, MIDNIGHT=16*HOUR, BEDTIME=14*HOUR, FAINT=MIDNIGHT+HOUR/2;
 export const SAVE='willowbank.island.v1';
@@ -160,9 +160,13 @@ export function fieldWork(s,id) {
   if (!tree||s.fields[id]) return null;
   return s.treeCuts[tree.key]===3?'grass':'tree';
 }
-export function hoeAction(s,cell,tool) {
+export function needsGrassClear(s,cell,hasCover=false) {
+  return !s.farm[cell.id]&&(cell.wild||hasCover||
+    ((!s.lessonPlot||s.lessonPlot===cell.id)&&farmLesson(s,cell.id)==='grass'));
+}
+export function hoeAction(s,cell,hasCover=false) {
   if (s.farm[cell.id]==='tilled') return s.beds[cell.id]?null:'Flatten bed';
-  return !s.farm[cell.id]&&(cell.wild||farmLesson(s)==='grass'||tool==='shears'&&farmLesson(s))?'Clear grass':'Till soil';
+  return needsGrassClear(s,cell,hasCover)?'Clear grass':'Till soil';
 }
 export function farmLesson(s,id=s.lessonPlot) {
   if (!s.seedsGiven||s.farmLessonDone) return null;
@@ -179,11 +183,11 @@ export function syncFarmLesson(s) {
     s.lessonPlot=Object.keys(s.farm).find(id=>s.farm[id]==='tilled')??s.lessonPlot;
   }
 }
-export function workFarm(s,id,blocked=false,{expected,tool='hoe'}={}) {
+export function workFarm(s,id,blocked=false,{expected,tool='hoe',hasCover=false}={}) {
   const cell=farmCell(id);
   if (inCabin(s)||s.afloat||s.tractor.riding||s.time>=MIDNIGHT||!farmGround(cell,s.flags)||
       !canInteract(s.player,cell,s.flags)||overlapsLegacyPlot(cell,s.legacyFarm)) return no('Step closer to open farm ground.');
-  const action=hoeAction(s,cell,tool);
+  const action=hoeAction(s,cell,hasCover);
   if (!action) return no('A crop is growing here.');
   if (expected && action!==expected) return no('Choose a different square.');
   if (tool!==(action==='Clear grass'?'shears':'hoe')) return no(action==='Clear grass'?'Cut the grass with shears first.':'Use the hoe to till.');

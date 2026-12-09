@@ -1,21 +1,21 @@
-import {Art,artURL} from './art.js?v=7f289c34384f';
-import {Sound} from './audio.js?v=7f289c34384f';
-import {clamp,joystick,worldPoint} from './engine.js?v=7f289c34384f';
-import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=7f289c34384f';
-import {IslandRenderer,islandArt} from './island-render.js?v=7f289c34384f';
+import {Art,artURL} from './art.js?v=e8ea2ee6b74e';
+import {Sound} from './audio.js?v=e8ea2ee6b74e';
+import {clamp,joystick,worldPoint} from './engine.js?v=e8ea2ee6b74e';
+import {farmerHeading,straightenStick,stride,visualDuration,toolContact} from './island-farmer.js?v=e8ea2ee6b74e';
+import {IslandRenderer,islandArt} from './island-render.js?v=e8ea2ee6b74e';
 import {markers,markerById,start,regions,regionAt,openRegion,available,canInteract,walkable,isSand,fishingWaterBody,ISLAND_WIDTH,ISLAND_HEIGHT,WALK_SPEED,fieldSites,treeKey,
-  farmCell,farmTile,farmGround} from './island-map.js?v=7f289c34384f';
-import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=7f289c34384f';
-import {requestStatus,requests} from './island-requests.js?v=7f289c34384f';
-import {cabinCamera,cabinStart,cabinWalkable,closeFixture,tappedFixture,inCabin,wakeDuration} from './island-cabin.js?v=7f289c34384f';
-import {islandWeather} from './island-weather.js?v=7f289c34384f';
-import {bindOverviewControls,drawOverview} from './island-overview.js?v=7f289c34384f';
-import {islandMissions} from './island-missions.js?v=7f289c34384f';
-import {tractorWalkable,tractorStep,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=7f289c34384f';
-import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=7f289c34384f';
-import {walkTo} from './island-walk.js?v=7f289c34384f';
+  farmCell,farmTile,farmGround} from './island-map.js?v=e8ea2ee6b74e';
+import {aimCast,findCast,hookFish,workLine,movingSchool,castAccuracy,timedAim,wetReelPoint} from './island-angling.js?v=e8ea2ee6b74e';
+import {requestStatus,requests} from './island-requests.js?v=e8ea2ee6b74e';
+import {cabinCamera,cabinStart,cabinWalkable,closeFixture,tappedFixture,inCabin,wakeDuration} from './island-cabin.js?v=e8ea2ee6b74e';
+import {islandWeather} from './island-weather.js?v=e8ea2ee6b74e';
+import {bindOverviewControls,drawOverview} from './island-overview.js?v=e8ea2ee6b74e';
+import {islandMissions} from './island-missions.js?v=e8ea2ee6b74e';
+import {tractorWalkable,tractorStep,TRACTOR_SPEED,nearTractor} from './island-tractor.js?v=e8ea2ee6b74e';
+import {baitRecipes,expeditionRequests,boatWalkable} from './island-expedition.js?v=e8ea2ee6b74e';
+import {walkTo} from './island-walk.js?v=e8ea2ee6b74e';
 import {SAVE,HOUR,BEDTIME,MIDNIGHT,crops,cropRegion,goods,phase,bedSeed,fieldWork,newIsland,readIsland,castFromShore,reel,interact,completeRequest,returnToBed,hoeAction,workFarm,clearFarmGround,plotAction,collectLogs,claimIslandMission,farmLesson,
-  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=7f289c34384f';
+  trade,eat,enterCabin,restInCabin,moveChestStack,canRecoverSeeds,recoverSeeds,toggleTractor,tick,releaseCatch,firstSaleFish,activityVisible,cabinRewards,boatPrice,soundscapes,isFish,makeBait,chopTree,dockUpgrade,sailExpedition,turnInExpedition} from './island-state.js?v=e8ea2ee6b74e';
 
 const byId=id=>document.getElementById(id);
 const movement={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
@@ -414,6 +414,7 @@ export class IslandGame {
     if (tree) return this.act(tree);
     const logs=!this.cast&&!this.casting&&this.nearbyLogs(point);
     if (logs) return this.act(logs);
+    if (!this.cast&&nearby[0]?.type==='plot'&&fieldWork(this.s,nearby[0].id)==='grass') return this.act(nearby[0]);
     const cell=farmTile(x,y);
     if (this.isLessonSquare(cell,true)&&!this.cast&&canInteract(player,cell,flags)) {
       return this.act({...cell,type:'lesson'});
@@ -693,8 +694,12 @@ export class IslandGame {
       this.focus={...teaching,type:'lesson'};
       return;
     }
+    const fieldGrass=this.activeTool==='shears'&&markers.find(marker=>
+      marker.type==='plot'&&fieldWork(this.s,marker.id)==='grass'&&canInteract(player,marker,flags));
+    if (fieldGrass) { this.hoeTarget=null;this.focus=fieldGrass;return; }
     if (careTools.includes(this.activeTool)) {
-      this.hoeTarget=nearby.find(cell=>farmGround(cell,flags));
+      this.hoeTarget=nearby.find(cell=>farmGround(cell,flags)&&
+        (this.activeTool==='hoe'||this.farmToolAction(cell)==='Clear grass'));
       if (this.hoeTarget) {this.focus={...this.hoeTarget,type:'hoe'};return;}
     } else this.hoeTarget=null;
     const beds=nearby.filter(cell=>this.s.farm[cell.id]==='tilled'&&!careTools.includes(this.activeTool));
@@ -718,7 +723,7 @@ export class IslandGame {
     if (!farmGround(cell,this.s.flags)) return false;
     if (this.s.farm[cell.id]==='tilled') return true;
     if (this.s.lessonPlot===cell.id) return true;
-    if (this.s.lessonPlot&&!(allowNew&&this.activeTool==='shears')) return false;
+    if (this.s.lessonPlot&&!(allowNew&&this.activeTool==='shears'&&this.farmToolAction(cell)==='Clear grass')) return false;
     return !this.s.farm[cell.id]&&farmGround(cell,this.s.flags)&&!this.renderer.terrain.farmBlocked(cell,this.s);
   }
   preferredCrop(m) {
@@ -732,11 +737,12 @@ export class IslandGame {
       case 'lesson': return lessonActions[farmLesson(s,m.id)]??
         (this.hasSeeds()?'Sow '+crops[this.preferredCrop(m)].name:'Find seeds');
       case 'hoe': {
-        if (this.activeTool==='shears') return hoeAction(s,m,'shears')==='Clear grass'?'Clear grass':'Use hoe';
-        if (hoeAction(s,m)==='Clear grass') return 'Use shears';
+        const action=this.farmToolAction(m);
+        if (this.activeTool==='shears') return action==='Clear grass'?'Clear grass':'Use hoe';
+        if (action==='Clear grass') return 'Use shears';
         const obstruction=this.renderer.terrain.farmObstruction(m,s);
         return {rock:'Move stone',stump:'Pull stump',tree:'Tree in the way',tractor:'Tractor in the way',bed:'Bed in the way'}[obstruction?.kind]??
-          hoeAction(s,m)??'Crop planted';
+          action??'Crop planted';
       }
       case 'tree': return 'Chop';
       case 'logs': return 'Pick up logs';
@@ -779,7 +785,7 @@ export class IslandGame {
       }[farmLesson(s,this.focus.id)],icon};
       return {target:s.lessonPlot,text,icon};
     }
-    if (careTools.includes(this.activeTool)&&!s.tractor.riding) {
+    if (careTools.includes(this.activeTool)&&!s.tractor.riding&&this.focus?.type!=='plot') {
       return {text:this.hoeTarget?'Choose a square to work.':'Find open ground to work.',icon:this.activeTool};
     }
     if (!s.seedsGiven && !s.sold) return {target:'seed-basket',text:'Pick up the seed basket.',icon:'seed'};
@@ -792,7 +798,9 @@ export class IslandGame {
     if (!s.sold) return firstSaleFish(s)?{target:'mira-shop',text:'Take your fish to Mira.',icon:firstSaleFish(s)}:
       {target:'pond-fish',text:'Follow the pond path and cast from the bank.',icon:'rod'};
     if (!s.flags['first-brush']) {
-      return {target:'extra-bed',text:fieldWork(s,'extra-bed')==='tree'?'Chop the tree for a new bed.':'Clear the tall grass.',icon:'axe'};
+      return fieldWork(s,'extra-bed')==='tree'?
+        {target:'extra-bed',text:'Chop the tree for a new bed.',icon:'axe'}:
+        {target:'extra-bed',text:'Clear the grass with shears.',icon:'shears'};
     }
     const status=requestStatus(s);
     if (!status) return null;
@@ -1100,7 +1108,7 @@ export class IslandGame {
     }
     if (target?.type==='hoe') {
       const cell=farmCell(target.id);
-      if (this.activeTool==='hoe'&&cell&&hoeAction(this.s,cell)==='Flatten bed') return this.show('flatten',cell);
+      if (this.activeTool==='hoe'&&cell&&this.farmToolAction(cell)==='Flatten bed') return this.show('flatten',cell);
       return this.useHoe(cell);
     }
     if (target?.type==='parked-rod') return this.resumeRod();
@@ -1160,16 +1168,20 @@ export class IslandGame {
     }
     this.accept(interact(this.s,target.id),target);
   }
+  farmToolAction(cell) {
+    return hoeAction(this.s,cell,!this.s.farm[cell.id]&&this.renderer.terrain.hasFarmCover(cell));
+  }
   useHoe(cell) {
     const tool=this.activeTool;
     if (!cell || this.toolAnimationBusy() || !careTools.includes(tool)) return;
-    const action=hoeAction(this.s,cell,tool);
+    const hasCover=!this.s.farm[cell.id]&&this.renderer.terrain.hasFarmCover(cell);
+    const action=hoeAction(this.s,cell,hasCover);
     if (tool==='shears'&&action!=='Clear grass') return this.notify('Use the hoe to till cleared land.');
-    if (tool==='hoe'&&action==='Clear grass') return this.notify('Use shears to cut the tall grass first.');
+    if (tool==='hoe'&&action==='Clear grass') return this.notify('Use shears to clear this square first.');
     this.route=[];
     this.sound.unlock(this.s.settings,this.area());
     if (tool==='shears') return this.queueFarmAction('clear',cell,
-      ()=>workFarm(this.s,cell.id,false,{expected:action,tool}));
+      ()=>workFarm(this.s,cell.id,false,{expected:action,tool,hasCover}));
     const obstacle=this.renderer.terrain.farmObstruction(cell,this.s);
     if (obstacle?.kind==='rock'||obstacle?.kind==='stump') {
       return this.queueFarmAction('lift',cell,()=>clearFarmGround(this.s,cell.id,obstacle));
@@ -1177,7 +1189,7 @@ export class IslandGame {
     if (obstacle) return this.notify({tree:'Chop the tree first.',tractor:'Move the tractor first.',bed:'Choose a square away from the old bed.'}[obstacle.kind]);
     if (!action) return this.notify('A crop is growing here.');
     this.queueFarmAction('till',cell,
-      ()=>workFarm(this.s,cell.id,this.renderer.terrain.farmBlocked(cell,this.s),{expected:action,tool}));
+      ()=>workFarm(this.s,cell.id,this.renderer.terrain.farmBlocked(cell,this.s),{expected:action,tool,hasCover}));
   }
   useTractor() {
     if (this.cast || this.toolAnimationBusy()) return;
@@ -1270,7 +1282,7 @@ export class IslandGame {
     }
     if (tool==='shears') {
       this.stepFocus();
-      this.teach('shears','Use shears on tall grass, then till with the hoe.');
+      this.teach('shears','Cut a highlighted square, then till it with the hoe.');
     }
     this.refresh();
   }

@@ -1,5 +1,5 @@
-import {TILE} from './content.js?v=7f289c34384f';
-import {contains,outline} from './island-map.js?v=7f289c34384f';
+import {TILE} from './content.js?v=e8ea2ee6b74e';
+import {contains,outline} from './island-map.js?v=e8ea2ee6b74e';
 
 export const baitRecipes={
   crumbBait:{name:'Oat crumbs',crop:'wheat',attracts:['sunnyfish','minnow','pebblefish'],color:'#ffe09e'},
